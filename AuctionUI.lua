@@ -1,0 +1,245 @@
+-- Freewood-Auction: Reiter "Auktion" (Scan, Status, Einstellungen, Daten loeschen)
+
+local ADDON, NS = ...
+
+local FW = _G.Freewood
+local Auction = NS.Auction
+if not FW or not Auction then
+    return
+end
+
+local UI = FW.UI
+
+local function Ago(t)
+    local L = FW.L
+    if not t or t <= 0 then return "-" end
+    local s = math.max(0, (time and time() or 0) - t)
+    if s < 60 then return L.AUC_AGE_NOW end
+    if s < 3600 then return string.format(L.AUC_AGE_MIN, math.floor(s / 60)) end
+    if s < 86400 then return string.format(L.AUC_AGE_HOUR, math.floor(s / 3600)) end
+    return string.format(L.AUC_AGE_DAY, math.floor(s / 86400))
+end
+Auction.Ago = Ago
+
+local KEEP_CHOICES = { 7, 14, 30 }
+
+local function Build(content)
+    local L = FW.L
+    local f = CreateFrame("Frame", nil, content)
+
+    local title = UI.CreateLabel(f, L.AUC_HEADER, { font = "heading", size = 16, color = "goldLight" })
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -14)
+    local divider = UI.CreateDivider(f)
+    divider:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -42)
+    divider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -42)
+
+    local realm = UI.CreateLabel(f, "", { size = 11, color = "textDim" })
+    realm:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -54)
+    local last = UI.CreateLabel(f, "", { size = 12 })
+    last:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -76)
+    local hist = UI.CreateLabel(f, "", { size = 12, color = "textDim" })
+    hist:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -98)
+
+    local scanButton = UI.CreateButton(f, L.AUC_SCAN, 240, 30, function()
+        Auction.StartScan()
+    end, "primary")
+    scanButton:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -130)
+    local status = UI.CreateLabel(f, "", { size = 12, color = "textDim" })
+    status:SetPoint("LEFT", scanButton, "RIGHT", 14, 0)
+    status:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+    status:SetWordWrap(false)
+
+    local divider2 = UI.CreateDivider(f)
+    divider2:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -178)
+    divider2:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -178)
+    local optTitle = UI.CreateLabel(f, L.AUC_OPT_HEADER, { font = "heading", size = 14, color = "goldLight" })
+    optTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -190)
+
+    -- Optionen in zwei Spalten (links Einstellungen, rechts Qualitaeten); die Breite folgt dem Fenster
+    local COL_TOP = 216
+    local colL = CreateFrame("Frame", nil, f)
+    colL:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -COL_TOP)
+    colL:SetSize(300, 10)
+    local colR = CreateFrame("Frame", nil, f)
+    colR:SetPoint("TOPLEFT", f, "TOPLEFT", 346, -COL_TOP)
+    colR:SetSize(300, 10)
+    local bottom = CreateFrame("Frame", nil, f)
+    bottom:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -420)
+    bottom:SetSize(600, 10)
+    local sL = UI.CreateStack(colL, { gap = 6 })
+    local sR = UI.CreateStack(colR, { gap = 6 })
+    local sB = UI.CreateStack(bottom, { gap = 10 })
+    local hL, hR = 0, 0
+    local function PlaceBottom()
+        bottom:ClearAllPoints()
+        bottom:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -(COL_TOP + math.max(hL, hR) + 20))
+    end
+    sL.onHeight = function(h) hL = h; colL:SetHeight(h); PlaceBottom() end
+    sR.onHeight = function(h) hR = h; colR:SetHeight(h); PlaceBottom() end
+
+    local modeLabel = UI.CreateLabel(colL, L.AUC_OPT_MODE, { size = 12 })
+    sL:Add(modeLabel, { fit = true, gap = 0 })
+    local modeDD = UI.CreateDropdown(colL, 200, 24, {
+        getOptions = function()
+            return { { value = "avg", text = L.AUC_MODE_avg }, { value = "min", text = L.AUC_MODE_min } }
+        end,
+        textOf = function(v) return L["AUC_MODE_" .. v] or v end,
+        onChange = function(v)
+            Auction.db.settings.mode = v
+            Auction.Announce()
+        end,
+    })
+    sL:Add(modeDD, { height = 24, gap = 6 })
+
+    local feeBox = UI.CreateCheckbox(colL, L.AUC_OPT_FEE, function() return Auction.db.settings.fee end, function(on)
+        Auction.db.settings.fee = on and true or false
+        Auction.Announce()
+    end)
+    sL:Add(feeBox, { fit = true, gap = 14 })
+    local autoBox = UI.CreateCheckbox(colL, L.AUC_OPT_AUTO, function() return Auction.db.settings.autoScan end, function(on)
+        Auction.db.settings.autoScan = on and true or false
+    end)
+    sL:Add(autoBox, { fit = true, gap = 4 })
+    local tipBox = UI.CreateCheckbox(colL, L.AUC_OPT_TIP, function() return Auction.db.settings.tooltip end, function(on)
+        Auction.db.settings.tooltip = on and true or false
+    end)
+    sL:Add(tipBox, { fit = true, gap = 4 })
+
+    local keepLabel = UI.CreateLabel(colL, L.AUC_OPT_KEEP, { size = 12 })
+    sL:Add(keepLabel, { fit = true, gap = 16 })
+    local keepDD = UI.CreateDropdown(colL, 120, 24, {
+        getOptions = function()
+            local list = {}
+            for _, d in ipairs(KEEP_CHOICES) do list[#list + 1] = { value = d, text = string.format(L.AUC_KEEP_DAYS, d) } end
+            return list
+        end,
+        textOf = function(v) return string.format(L.AUC_KEEP_DAYS, v) end,
+        onChange = function(v)
+            Auction.db.settings.keepDays = v
+        end,
+    })
+    sL:Add(keepDD, { height = 24, gap = 6 })
+
+    -- Qualitaeten (rechte Spalte)
+    local qualLabel = UI.CreateLabel(colR, L.AUC_OPT_QUAL, { size = 12 })
+    sR:Add(qualLabel, { fit = true, gap = 0 })
+    local qualBoxes = {}
+    for q = 0, 5 do
+        local box = UI.CreateCheckbox(colR, L["AUC_Q_" .. q], function() return Auction.QualityOn(q) end, function(on)
+            Auction.db.settings.qual = Auction.db.settings.qual or {}
+            Auction.db.settings.qual[q] = on and true or false
+            local n = Auction.Purge()
+            if n > 0 then Auction.message = string.format(L.AUC_PURGED, n) end
+        end)
+        sR:Add(box, { fit = true, gap = q == 0 and 8 or 4 })
+        qualBoxes[#qualBoxes + 1] = box
+    end
+
+    local note = UI.CreateLabel(bottom, L.AUC_NOTE, { size = 11, color = "textDim", justifyV = "TOP" })
+    sB:Add(note, { fit = true, gap = 0 })
+
+    local armed = false
+    local deleteButton
+    deleteButton = UI.CreateButton(bottom, L.AUC_DELETE, 240, 28, function()
+        if not armed then
+            armed = true
+            deleteButton:SetLabel(L.AUC_DELETE_SURE)
+            deleteButton:SetStyle("danger")
+            if C_Timer and C_Timer.After then
+                C_Timer.After(5, function()
+                    armed = false
+                    deleteButton:SetLabel(L.AUC_DELETE)
+                    deleteButton:SetStyle("default")
+                end)
+            end
+            return
+        end
+        armed = false
+        deleteButton:SetLabel(L.AUC_DELETE)
+        deleteButton:SetStyle("default")
+        Auction.Clear()
+        Auction.message = L.AUC_DELETED
+        f.Refresh()
+    end, "default")
+    sB:Add(deleteButton, { height = 28, gap = 14 })
+
+    local function LayoutCols()
+        local inner = math.max(400, (f:GetWidth() or 0) - 32)
+        local lw = math.floor(inner * 0.5)
+        local rw = math.max(160, inner - lw - 30)
+        colL:SetWidth(lw)
+        colR:SetWidth(rw)
+        colR:ClearAllPoints()
+        colR:SetPoint("TOPLEFT", f, "TOPLEFT", 16 + lw + 30, -COL_TOP)
+        bottom:SetWidth(inner)
+        sL:Layout()
+        sR:Layout()
+        sB:Layout()
+    end
+    f:SetScript("OnSizeChanged", function() LayoutCols() end)
+    LayoutCols()
+
+    function f.Refresh()
+        local s = Auction.Stats()
+        realm:SetText(string.format(L.AUC_REALM, s.key))
+        if s.last > 0 then
+            last:SetText(string.format(L.AUC_LAST_SCAN, Ago(s.last), s.items, s.listings))
+            hist:SetText(string.format(L.AUC_HISTORY, Auction.KeepDays(), s.days))
+        else
+            last:SetText(L.AUC_NO_DATA)
+            hist:SetText("")
+        end
+        local ok, why = Auction.CanScan()
+        local text = Auction.message
+        if Auction.scan then
+            -- Fortschritt steht schon in der Meldung
+        elseif ok then
+            text = text or L.AUC_SCAN_READY
+        elseif why == "throttle" then
+            local c = Auction.Cooldown()
+            text = string.format(L.AUC_SCAN_THROTTLE, string.format("%d:%02d", math.floor(c / 60), c % 60))
+        elseif why == "closed" then
+            text = L.AUC_SCAN_CLOSED
+        elseif why == "unavailable" then
+            text = L.AUC_SCAN_UNAVAILABLE
+        end
+        status:SetText(text or "")
+        scanButton:SetStyle(ok and "primary" or "default")
+        modeDD:SetValue(Auction.db.settings.mode)
+        keepDD:SetValue(Auction.KeepDays())
+        feeBox:Refresh()
+        autoBox:Refresh()
+        tipBox:Refresh()
+        for _, b in ipairs(qualBoxes) do b:Refresh() end
+    end
+
+    -- Sekundentakt: Sperrzeit und Alter laufen mit, solange der Reiter sichtbar ist
+    local acc = 0
+    f:SetScript("OnUpdate", function(self, elapsed)
+        acc = acc + (elapsed or 0)
+        if acc >= 1 then
+            acc = 0
+            if self:IsVisible() then self.Refresh() end
+        end
+    end)
+    FW:On("AUCTION_DATA_CHANGED", function() if f:IsVisible() then f.Refresh() end end, f)
+    FW:On("AUCTION_STATUS", function() if f:IsVisible() then f.Refresh() end end, f)
+    return f
+end
+
+UI:RegisterTab("auction", {
+    label = function()
+        return FW.L.AUC_TAB
+    end,
+    order = 70,
+    build = Build,
+    onShow = function(f)
+        Auction.message = nil
+        f.Refresh()
+    end,
+})
+
+SLASH_FREEWOODAUCTION1 = "/fwauction"
+SlashCmdList["FREEWOODAUCTION"] = function()
+    UI:Toggle("auction")
+end
