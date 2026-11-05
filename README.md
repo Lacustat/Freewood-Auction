@@ -1,4 +1,4 @@
-# Freewood-Forever-Auction
+# Freewood-Auction
 
 **Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.2.1 · Interface 16001 (World of Warcraft: Forever).
 
