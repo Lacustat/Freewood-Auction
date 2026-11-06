@@ -203,23 +203,24 @@ local function Build(content)
     sB:Add(deleteButton, { height = 28, gap = 14 })
 
     -- Seitenwahl (oben rechts neben der Ueberschrift)
+    f.pages = {}
     local scanGroup = { realm, last, hist, scanButton, status }
     local page = "scan"
     local pageButtons = {}
     local function SetPage(p)
         page = p
         for _, w in ipairs(scanGroup) do if p == "scan" then w:Show() else w:Hide() end end
-        if p == "deals" then
-            if not f.deals and Auction.BuildDealsPage then
-                local okd, pg = pcall(Auction.BuildDealsPage, f)
+        for key, builder in pairs({ deals = "BuildDealsPage", post = "BuildPostPage", mine = "BuildMinePage" }) do
+            if p == key and not f.pages[key] and Auction[builder] then
+                local okd, pg = pcall(Auction[builder], f)
                 if okd and pg then
-                    f.deals = pg
+                    f.pages[key] = pg
                     pg:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -54)
                     pg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 14)
                 end
             end
+            if f.pages[key] then if p == key then f.pages[key]:Show() else f.pages[key]:Hide() end end
         end
-        if f.deals then if p == "deals" then f.deals:Show() else f.deals:Hide() end end
         settings:ClearAllPoints()
         if p ~= "settings" then
             settings:Hide()
@@ -230,12 +231,15 @@ local function Build(content)
         end
         for key, b in pairs(pageButtons) do b:SetStyle(key == p and "primary" or "default") end
     end
-    pageButtons.settings = UI.CreateButton(f, L.AUC_PAGE_SETTINGS, 120, 24, function() SetPage("settings") end, "default")
-    pageButtons.settings:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -12)
-    pageButtons.deals = UI.CreateButton(f, L.AUC_PAGE_DEALS, 120, 24, function() SetPage("deals") end, "default")
-    pageButtons.deals:SetPoint("RIGHT", pageButtons.settings, "LEFT", -6, 0)
-    pageButtons.scan = UI.CreateButton(f, L.AUC_PAGE_SCAN, 100, 24, function() SetPage("scan") end, "primary")
-    pageButtons.scan:SetPoint("RIGHT", pageButtons.deals, "LEFT", -6, 0)
+    local prevBtn
+    for _, def in ipairs({ { "settings", L.AUC_PAGE_SETTINGS, 100 }, { "mine", L.AUC_PAGE_MINE, 110 }, { "post", L.AUC_PAGE_POST, 84 },
+        { "deals", L.AUC_PAGE_DEALS, 100 }, { "scan", L.AUC_PAGE_SCAN, 70 } }) do
+        local key = def[1]
+        local b = UI.CreateButton(f, def[2], def[3], 24, function() SetPage(key) end, key == "scan" and "primary" or "default")
+        if prevBtn then b:SetPoint("RIGHT", prevBtn, "LEFT", -6, 0) else b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -12) end
+        pageButtons[key] = b
+        prevBtn = b
+    end
     f.SetPage = SetPage
 
     local function LayoutCols()
