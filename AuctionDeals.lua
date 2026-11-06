@@ -196,8 +196,7 @@ function Auction.BuildDealsPage(parent)
         r.name:SetPoint("LEFT", r, "LEFT", 2, 0)
         r.name:SetPoint("RIGHT", r.ah, "LEFT", -4, 0)
         r.name:SetWordWrap(false)
-        r:SetScript("OnEnter", Tip)
-        r:SetScript("OnLeave", function() if G.GameTooltip then G.GameTooltip:Hide() end end)
+        Auction.AddHover(r, Tip, function() if G.GameTooltip then G.GameTooltip:Hide() end end)
         rows[i] = r
         return r
     end
@@ -227,8 +226,7 @@ function Auction.BuildDealsPage(parent)
             r:SetPoint("TOPRIGHT", scroll.child, "TOPRIGHT", 0, -(i - 1) * ROW_H)
             r.id, r.deal = d.id, d
             local nm = nameCache[d.id]
-            local hex = nm and QUAL_HEX[nm.quality] or "ffffffff"
-            r.name:SetText("|c" .. hex .. (nm and nm.name or ("#" .. d.id)) .. "|r")
+            r.name:SetText(Auction.ColorName(d.id, nm and nm.name, nm and nm.quality ~= 1 and nm.quality or nil))
             r.ah:SetText(Auction.Money(d.ah))
             r.ref:SetText(Auction.Money(d.ref))
             r.profit:SetText("|cff66dd66+" .. Auction.Money(d.profit) .. "|r")

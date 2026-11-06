@@ -48,9 +48,9 @@ local function ItemInfo(id)
     return nil
 end
 
-local function ColoredName(id)
-    local name, q = ItemInfo(id)
-    return "|c" .. (QUAL_HEX[q or 1] or "ffffffff") .. (name or ("#" .. tostring(id))) .. "|r"
+local function ColoredName(id, hint)
+    local name = ItemInfo(id)
+    return Auction.ColorName(id, name, hint)
 end
 
 local function Tip(self)
@@ -94,8 +94,7 @@ local function MakeRow(page, i, colDefs, buttonText, onClick)
     r.name:SetPoint("LEFT", r, "LEFT", 2, 0)
     r.name:SetPoint("RIGHT", prev, "LEFT", -4, 0)
     r.name:SetWordWrap(false)
-    r:SetScript("OnEnter", Tip)
-    r:SetScript("OnLeave", function() if G.GameTooltip then G.GameTooltip:Hide() end end)
+    Auction.AddHover(r, Tip, function() if G.GameTooltip then G.GameTooltip:Hide() end end)
     page.rows[i] = r
     return r
 end
@@ -155,7 +154,7 @@ function Auction.BuildPostPage(parent)
             if want and want > 0 then cnt = math.min(cnt, math.floor(want)) end
             if ah or vs > 0 then
                 local m = ah and Auction.PostMath(id, cnt, ah, 0) or nil
-                list[#list + 1] = { id = id, count = e.count, use = cnt, price = ah, net = m and m.net, vendor = vs * cnt, diff = m and (m.net - vs * cnt) or nil }
+                list[#list + 1] = { id = id, quality = e.quality, count = e.count, use = cnt, price = ah, net = m and m.net, vendor = vs * cnt, diff = m and (m.net - vs * cnt) or nil }
             end
         end
         table.sort(list, function(a, b)
@@ -172,7 +171,7 @@ function Auction.BuildPostPage(parent)
             r:SetPoint("TOPLEFT", page.scroll.child, "TOPLEFT", 0, -(i - 1) * ROW_H)
             r:SetPoint("TOPRIGHT", page.scroll.child, "TOPRIGHT", 0, -(i - 1) * ROW_H)
             r.data, r.id = d, d.id
-            r.name:SetText(ColoredName(d.id))
+            r.name:SetText(ColoredName(d.id, d.quality))
             r.cols.count:SetText(tostring(d.use))
             r.cols.price:SetText(d.price and Auction.Money(d.price) or "?")
             r.cols.net:SetText(d.net and Auction.Money(d.net) or "?")

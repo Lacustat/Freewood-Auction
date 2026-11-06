@@ -370,7 +370,7 @@ function Auction.BagItems()
             local ok, info = pcall(ci.GetContainerItemInfo, bag, slot)
             if ok and type(info) == "table" and Num(info.itemID) and not info.isBound then
                 local e = out[info.itemID]
-                if not e then e = { id = info.itemID, count = 0, bag = bag, slot = slot }; out[info.itemID] = e end
+                if not e then e = { id = info.itemID, count = 0, bag = bag, slot = slot, quality = Num(info.quality) }; out[info.itemID] = e end
                 e.count = e.count + (Num(info.stackCount) or 1)
             end
         end
@@ -512,7 +512,11 @@ function Auction.BuyDeal(d, minProfit)
             end
             if G.C_Timer and G.C_Timer.After then G.C_Timer.After(0.8, Apply) G.C_Timer.After(2.0, Apply) end
         end
-        Say(string.format(L.BUY_MASK_DONE, qty, ItemName(d.id), Auction.Money(total), Auction.Money(first.unit), Auction.Money(d.ref * qty - total)))
+        if d.noProfit then
+            Say(string.format(L.BUY_MASK_PLAIN, qty, ItemName(d.id), Auction.Money(total), Auction.Money(first.unit)))
+        else
+            Say(string.format(L.BUY_MASK_DONE, qty, ItemName(d.id), Auction.Money(total), Auction.Money(first.unit), Auction.Money(d.ref * qty - total)))
+        end
     end)
 end
 

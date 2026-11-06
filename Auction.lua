@@ -44,7 +44,7 @@ local Auction = FW:NewModule("Auction", {
     title = L.AUC_TITLE,
     description = L.AUC_DESC,
     defaults = {
-        settings = { enabled = true, mode = "avg", fee = false, autoScan = false, keepDays = 14, tooltip = true,
+        settings = { enabled = true, mode = "avg", fee = false, autoScan = false, keepDays = 14, weekendWeeks = 6, weekdayWeeks = 6, tooltip = true,
             qual = { [0] = false, [1] = true, [2] = true, [3] = true, [4] = true, [5] = true } },
     },
 })
@@ -127,13 +127,77 @@ function Auction.KeepDays()
     return math.max(1, math.min(60, math.floor(d)))
 end
 
--- alte Tage vorne abschneiden
-local function Prune(rec, today, keep)
-    local cutoff = today - keep + 1
-    while rec[1] and rec[1] < cutoff do
-        for _ = 1, 4 do table.remove(rec, 1) end
+function Auction.WeekendWeeks()
+    local d = tonumber(Auction.db and Auction.db.settings.weekendWeeks) or 6
+    return math.max(1, math.min(26, math.floor(d)))
+end
+
+function Auction.WeekdayWeeks()
+    local d = tonumber(Auction.db and Auction.db.settings.weekdayWeeks) or 6
+    return math.max(1, math.min(26, math.floor(d)))
+end
+
+-- Wochentag eines Tages (0 = Montag ... 6 = Sonntag); der 1.1.1970 war ein Donnerstag
+local function WeekdayOf(day) return (day + 3) % 7 end
+Auction.WeekdayOf = WeekdayOf
+
+-- Werktage einer Woche zusammenfassen: rec.wk = { Wochenanfang, min, avg, qty, n, ... }
+local function MergeWeek(rec, day, min, avg, qty)
+    local wk = rec.wk
+    if not wk then wk = {}; rec.wk = wk end
+    local start = day - WeekdayOf(day)
+    for i = 1, #wk, 5 do
+        if wk[i] == start then
+            local n = wk[i + 4]
+            wk[i + 1] = math.min(wk[i + 1], min)
+            wk[i + 2] = math.floor((wk[i + 2] * n + avg) / (n + 1) + 0.5)
+            wk[i + 3] = math.floor((wk[i + 3] * n + qty) / (n + 1) + 0.5)
+            wk[i + 4] = n + 1
+            return
+        end
+    end
+    wk[#wk + 1], wk[#wk + 2], wk[#wk + 3], wk[#wk + 4], wk[#wk + 5] = start, min, avg, qty, 1
+    -- nach Wochenanfang sortiert halten
+    local list = {}
+    for i = 1, #wk, 5 do list[#list + 1] = { wk[i], wk[i + 1], wk[i + 2], wk[i + 3], wk[i + 4] } end
+    table.sort(list, function(a, b) return a[1] < b[1] end)
+    for k, e in ipairs(list) do
+        local b = (k - 1) * 5
+        wk[b + 1], wk[b + 2], wk[b + 3], wk[b + 4], wk[b + 5] = e[1], e[2], e[3], e[4], e[5]
     end
 end
+
+-- Alte Eintraege aufraeumen:
+--  * die letzten `keep` Tage bleiben einzeln
+--  * danach: Wochenend-Scans (Sa/So) bleiben einzeln bis `weekendWeeks` Wochen
+--  * Werktage werden pro Woche zusammengefasst und `weekdayWeeks` Wochen gehalten
+local function Prune(rec, today, keep)
+    local cutoff = today - keep + 1
+    local wEnd = Auction.WeekendWeeks() * 7
+    local wDay = Auction.WeekdayWeeks() * 7
+    local i = 1
+    while rec[i] and rec[i] < cutoff do
+        local day, min, avg, qty = rec[i], rec[i + 1], rec[i + 2], rec[i + 3]
+        if WeekdayOf(day) >= 5 then
+            if today - day > wEnd then
+                for _ = 1, 4 do table.remove(rec, i) end
+            else
+                i = i + 4
+            end
+        else
+            if today - day <= wDay then MergeWeek(rec, day, min, avg, qty) end
+            for _ = 1, 4 do table.remove(rec, i) end
+        end
+    end
+    if rec.wk then
+        while rec.wk[1] and rec.wk[1] + 6 < today - wDay do
+            for _ = 1, 5 do table.remove(rec.wk, 1) end
+        end
+        if #rec.wk == 0 then rec.wk = nil end
+    end
+end
+
+Auction._Prune = Prune
 
 local function Put(rec, day, min, avg, qty)
     local n = #rec
@@ -144,13 +208,20 @@ local function Put(rec, day, min, avg, qty)
     end
 end
 
--- Verlauf eines Items: Liste { day, min, avg, qty }, neuester zuerst
+-- Verlauf eines Items: Liste { day, min, avg, qty [, merged] }, neuester zuerst.
+-- Zusammengefasste Werktage einer Woche erscheinen als ein Eintrag mit merged = true (day = Mittwoch der Woche).
 function Auction.History(itemID)
     local rec = Auction.Realm().items[itemID]
     local list = {}
     if rec then
         for i = #rec - 3, 1, -4 do
             list[#list + 1] = { day = rec[i], min = rec[i + 1], avg = rec[i + 2], qty = rec[i + 3] }
+        end
+        if rec.wk then
+            for i = 1, #rec.wk, 5 do
+                list[#list + 1] = { day = rec.wk[i] + 2, min = rec.wk[i + 1], avg = rec.wk[i + 2], qty = rec.wk[i + 3], merged = true, n = rec.wk[i + 4] }
+            end
+            table.sort(list, function(a, b) return a.day > b.day end)
         end
     end
     return list

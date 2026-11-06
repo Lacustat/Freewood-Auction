@@ -22,6 +22,7 @@ end
 Auction.Ago = Ago
 
 local KEEP_CHOICES = { 7, 14, 30 }
+local WEEK_CHOICES = { 2, 4, 6, 8, 12, 26 }
 
 local function Build(content)
     local L = FW.L
@@ -125,6 +126,24 @@ local function Build(content)
     })
     sL:Add(keepDD, { height = 24, gap = 6 })
 
+    local function WeekDD(labelText, key, getter)
+        local lab = UI.CreateLabel(colL, labelText, { size = 12 })
+        sL:Add(lab, { fit = true, gap = 8 })
+        local dd = UI.CreateDropdown(colL, 120, 24, {
+            getOptions = function()
+                local list = {}
+                for _, w in ipairs(WEEK_CHOICES) do list[#list + 1] = { value = w, text = string.format(L.AUC_KEEP_WEEKS, w) } end
+                return list
+            end,
+            textOf = function(v) return string.format(L.AUC_KEEP_WEEKS, v) end,
+            onChange = function(v) Auction.db.settings[key] = v end,
+        })
+        sL:Add(dd, { height = 24, gap = 6 })
+        return dd, getter
+    end
+    local endDD = WeekDD(L.AUC_OPT_WEEKEND, "weekendWeeks")
+    local dayDD = WeekDD(L.AUC_OPT_WEEKDAY, "weekdayWeeks")
+
     -- Handwerksgewinn
     local craftLabel = UI.CreateLabel(colL, L.AUC_OPT_CRAFT, { font = "heading", size = 13, color = "goldLight" })
     sL:Add(craftLabel, { fit = true, gap = 20 })
@@ -198,7 +217,7 @@ local function Build(content)
     local function SetPage(p)
         page = p
         for _, w in ipairs(scanGroup) do if p == "scan" then w:Show() else w:Hide() end end
-        for key, builder in pairs({ deals = "BuildDealsPage", post = "BuildPostPage", mine = "BuildMinePage" }) do
+        for key, builder in pairs({ deals = "BuildDealsPage", post = "BuildPostPage", mine = "BuildMinePage", market = "BuildMarketPage" }) do
             if p == key and not f.pages[key] and Auction[builder] then
                 local okd, pg = pcall(Auction[builder], f)
                 if okd and pg then
@@ -221,7 +240,7 @@ local function Build(content)
     end
     local prevBtn
     for _, def in ipairs({ { "settings", L.AUC_PAGE_SETTINGS, 100 }, { "mine", L.AUC_PAGE_MINE, 110 }, { "post", L.AUC_PAGE_POST, 84 },
-        { "deals", L.AUC_PAGE_DEALS, 100 }, { "scan", L.AUC_PAGE_SCAN, 70 } }) do
+        { "deals", L.AUC_PAGE_DEALS, 100 }, { "market", L.AUC_PAGE_MARKET, 84 }, { "scan", L.AUC_PAGE_SCAN, 70 } }) do
         local key = def[1]
         local b = UI.CreateButton(f, def[2], def[3], 24, function() SetPage(key) end, key == "scan" and "primary" or "default")
         if prevBtn then b:SetPoint("RIGHT", prevBtn, "LEFT", -6, 0) else b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -12) end
@@ -275,6 +294,8 @@ local function Build(content)
         scanButton:SetStyle(ok and "primary" or "default")
         modeDD:SetValue(Auction.db.settings.mode)
         keepDD:SetValue(Auction.KeepDays())
+        endDD:SetValue(Auction.WeekendWeeks())
+        dayDD:SetValue(Auction.WeekdayWeeks())
         cutDD:SetValue(Auction.CutPercent())
         feeBox:Refresh()
         autoBox:Refresh()
