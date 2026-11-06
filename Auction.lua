@@ -254,11 +254,7 @@ end
 
 -- Sekunden bis zum naechsten erlaubten Scan (0 = jetzt)
 function Auction.Cooldown()
-    local last = DB().lastRequest or 0
-    local wait = tonumber(Auction.db and Auction.db.settings and Auction.db.settings.scanWait) or 0
-    if wait <= 0 then return 0 end
-    local left = last + wait - (time and time() or 0)
-    return left > 0 and left or 0
+    return 0      -- keine Scan-Sperre: es darf jederzeit gescannt werden
 end
 
 function Auction.CanScan()
