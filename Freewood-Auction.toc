@@ -3,7 +3,7 @@
 ## Notes: Scans the auction house and keeps prices (minimum, average) with a short history. Feeds the Codex database with auction values.
 ## Notes-deDE: Scannt das Auktionshaus und merkt sich Preise (Mindestpreis, Durchschnitt) mit kurzem Verlauf. Versorgt die Codex-Datenbank mit Auktionswerten.
 ## Author: Lacustat
-## Version: 0.9.0
+## Version: 0.9.1
 ## Dependencies: Freewood-Core
 ## OptionalDeps: Freewood-Codex
 ## SavedVariables: FreewoodAuctionDB
@@ -20,3 +20,4 @@ AuctionTrade.lua
 AuctionTradeUI.lua
 AuctionMarkets.lua
 AuctionMe.lua
+Bindings.lua

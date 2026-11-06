@@ -1,10 +1,11 @@
 # Freewood-Auction
 
-**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.2.1 · Interface 16001 (World of Warcraft: Forever).
+**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.9.1 · Interface 16001 (World of Warcraft: Forever).
 
 ## Inhalt · Contents
 - [Deutsch](#deutsch)
 - [English](#english)
+- [Tastenbelegung · Key bindings](#tastenbelegung--key-bindings)
 
 ## Deutsch
 
@@ -82,3 +83,7 @@ GPL-3.0, see `LICENSE`.
 **Märkte, Farben, Verlauf (0.8.0):** DE: Neue Seite „Märkte“: Hauptkategorien mit Symbolen und Unterkategorien aus den Item-Klassen des Spiels, Kursliste wie an der Börse (Preis, Änderung zum letzten Scan und zur Vorwoche, Menge, Mini-Verlauf, Kaufen als Maske), Kategorie-Index und Preisdiagramm beim Klick auf ein Item. Item-Namen stehen in Qualitätsfarbe, die Zeile unter der Maus wird hervorgehoben. Aufbewahrung einstellbar: Tage einzeln, Wochenend-Scans (Sa/So) einzeln für N Wochen, Werktage pro Woche zusammengefasst für N Wochen. EN: New \"Markets\" page: main categories with icons and sub-categories from the game's item classes, a stock-market style list (price, change since the last scan and last week, quantity, mini trend, buy as mask), a category index and a price chart per item. Item names use quality colours and the hovered row is highlighted. Retention is configurable: single days, weekend scans (Sat/Sun) kept individually for N weeks, weekdays summarised per week for N weeks.
 
 **Für mich (0.9.0):** DE: Neue Seite „Für mich“ mit zwei Suchen. „Ausrüstung“ bewertet Waffen und Rüstung nach deiner Gewichtung der Werte (Zahlenfeld je Wert, Vorschlag je Klasse), bevorzugten Waffen und einer Stufen-Spanne und vergleicht mit dem, was du am jeweiligen Platz trägst; die größten Verbesserungen und das beste Preis-Punkt-Verhältnis sind hervorgehoben. „Berufe“ listet Rezepte, die du noch nicht kannst, nach Beruf und Skill-Stufe. Überall „Kaufen“ als Maske. Befehl `/fwauction charprobe` schreibt Lesetest ins Protokoll. EN: New \"For me\" page with two searches. \"Gear\" scores weapons and armour using your stat weights (number field per stat, class suggestion), preferred weapons and a level range, compares them with what you wear in that slot and highlights the biggest upgrades and best price per point. \"Professions\" lists recipes you cannot make yet, grouped by profession and skill band. \"Buy\" (mask) everywhere. `/fwauction charprobe` writes a read test to the log.
+
+## Tastenbelegung · Key bindings
+**DE:** Unter Optionen > Tastaturbelegung gibt es einen eigenen Abschnitt für dieses Modul. Dort lässt sich eine Taste zum Öffnen und Schließen des Reiters belegen (zum Beispiel J für die Gilde). Ist der Reiter schon offen, schließt dieselbe Taste das Fenster. Nach der Installation einmal das Spiel neu starten, damit die neue Datei Bindings.xml gelesen wird.
+**EN:** Options > Key Bindings has its own section for this module. Bind a key to open and close the tab (for example J for the guild). If the tab is already open, the same key closes the window. Restart the game once after installing so the new Bindings.xml file is read.

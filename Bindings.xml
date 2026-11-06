@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="FREEWOOD_AUCTION_TAB" header="FREEWOOD_AUCTION" category="ADDONS">
+        Freewood_ToggleTab("auction")
+    </Binding>
+</Bindings>
