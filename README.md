@@ -15,6 +15,7 @@ Scannt das Auktionshaus und merkt sich Preise (Minimum, Durchschnitt) mit einem 
 - Reiter „Auktion“ mit den Unterreitern „Scan“ und „Einstellungen“ (alle Einstellungen, auch zum Handwerksgewinn, liegen dort); Scan per Knopf; die Qualitäten sind wählbar (Standard ohne Grau).
 - Preise mit 14-Tage-Verlauf und Tooltip-Zeilen.
 - Handwerksgewinn (ab 0.3.0): Fenster neben dem Berufefenster mit Gewinn „selbst gefarmt“ (Farmzeit kostenlos, Händlerware zum Händlerpreis) und „alles im AH“ (niedrigster Preis), Erlös nach AH-Gebühr oder Händlerverkauf, Vergleich mit dem Verkauf des Rohmaterials. Rezeptnamen nach Schwierigkeit gefärbt (orange, gelb, grün, grau) mit Filter „Gibt Skill“ / „Sicher Skill“; `/fwcraft probe` zeigt die Rezeptfelder des Clients. Spalte „Gewinn“ auch in den Gilden-Rezepten (Freewood-Guild ab 0.3.3).
+- Schnäppchen-Finder (ab 0.4.0, nur lesend): Unterreiter „Schnäppchen“ listet Items, die im AH billiger sind als der Händler zahlt oder unter dem Durchschnitt (nach Gebühr) liegen, mit Mindestgewinn, Namensfilter und Sortierung. Es wird nichts gekauft.
 - Nur lokal: nichts wird geteilt.
 
 ### Abhängigkeiten
@@ -48,6 +49,7 @@ Scans the auction house and remembers prices (minimum, average) with a short his
 - “Auktion” tab with the sub-tabs “Scan” and “Einstellungen” (all settings, including crafting profit, live there); scan by button; the qualities are selectable (grey excluded by default).
 - Prices with a 14-day history and tooltip lines.
 - Crafting profit (since 0.3.0): window beside the profession window with profit “self-farmed” (farming time is free, vendor goods at vendor price) and “all from AH” (lowest price), revenue after AH fee or vendor sale, comparison with selling the raw materials. Recipe names are coloured by difficulty (orange, yellow, green, grey) with a “gives skill” filter; `/fwcraft probe` prints the client’s recipe fields. A profit column also appears in the guild recipes (Freewood-Guild 0.3.3+).
+- Bargain finder (since 0.4.0, read-only): the “Schnäppchen” sub-tab lists items cheaper at the AH than the vendor pays, or below the average (after fee), with minimum profit, name filter and sorting. Nothing is bought.
 - Local only: nothing is shared.
 
 ### Dependencies

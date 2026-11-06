@@ -197,8 +197,19 @@ local function Build(content)
     local function SetPage(p)
         page = p
         for _, w in ipairs(scanGroup) do if p == "scan" then w:Show() else w:Hide() end end
+        if p == "deals" then
+            if not f.deals and Auction.BuildDealsPage then
+                local okd, pg = pcall(Auction.BuildDealsPage, f)
+                if okd and pg then
+                    f.deals = pg
+                    pg:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -54)
+                    pg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 14)
+                end
+            end
+        end
+        if f.deals then if p == "deals" then f.deals:Show() else f.deals:Hide() end end
         settings:ClearAllPoints()
-        if p == "scan" then
+        if p ~= "settings" then
             settings:Hide()
         else
             settings:SetPoint("TOPLEFT", f, "TOPLEFT", 0, SET_SHIFT)
@@ -209,8 +220,10 @@ local function Build(content)
     end
     pageButtons.settings = UI.CreateButton(f, L.AUC_PAGE_SETTINGS, 120, 24, function() SetPage("settings") end, "default")
     pageButtons.settings:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -12)
+    pageButtons.deals = UI.CreateButton(f, L.AUC_PAGE_DEALS, 120, 24, function() SetPage("deals") end, "default")
+    pageButtons.deals:SetPoint("RIGHT", pageButtons.settings, "LEFT", -6, 0)
     pageButtons.scan = UI.CreateButton(f, L.AUC_PAGE_SCAN, 100, 24, function() SetPage("scan") end, "primary")
-    pageButtons.scan:SetPoint("RIGHT", pageButtons.settings, "LEFT", -6, 0)
+    pageButtons.scan:SetPoint("RIGHT", pageButtons.deals, "LEFT", -6, 0)
     f.SetPage = SetPage
 
     local function LayoutCols()
