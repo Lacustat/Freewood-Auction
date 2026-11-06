@@ -426,78 +426,89 @@ function Auction.PostMath(id, qty, unit, deposit)
     return { net = net, vendor = vendor, deposit = deposit or 0, clear = clear, worth = clear > vendor }
 end
 
+-- Dauer-Beschriftung wie im Blizzard-Fenster (Spiel-Texte AUCTION_DURATION_ONE/TWO/THREE), sonst "Dauer n"
+function Auction.DurationLabel(n)
+    local g = ({ G.AUCTION_DURATION_ONE, G.AUCTION_DURATION_TWO, G.AUCTION_DURATION_THREE })[n]
+    return (type(g) == "string" and g ~= "") and g or ("Dauer " .. tostring(n))
+end
+
+-- Das Addon stellt NICHT selbst ein (der Client sperrt das fuer Addons). Es waehlt das Item im Blizzard-Fenster "Verkaufen" aus
+-- und traegt Menge, Preis und Dauer ein. Auf "Auktion erstellen" klickt der Spieler selbst.
+local maskWatch, maskUntil = CreateFrame("Frame"), 0
+for _, e in ipairs({ "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_POST_ERROR", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
+    pcall(maskWatch.RegisterEvent, maskWatch, e)
+end
+maskWatch:SetScript("OnEvent", function(_, event, ...)
+    if (G.GetTime and G.GetTime() or 0) > maskUntil then return end
+    Auction.Log(string.format("Ereignis (Maske) %s  %s", event, Describe(...)))
+    if event == "AUCTION_HOUSE_AUCTION_CREATED" then
+        Say(FW.L.POST_CREATED)
+        FW:Fire("AUCTION_TRADE_DONE")
+    elseif (event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN") and select(1, ...) == "Freewood-Auction" then
+        Say(FW.L.POST_MASK_BLOCKED)
+    end
+end)
+
+local function Try(label, fn, ...)
+    local ok, a, b = pcall(fn, ...)
+    Auction.Log(string.format("Maske: %s -> ok=%s %s %s", label, tostring(ok), One(a), One(b)))
+    return ok
+end
+
+local function Fill(frame, qty, unit, duration, commodity)
+    if not frame then Auction.Log("Maske: Verkaufsrahmen fehlt") return end
+    if commodity and frame.QuantityInput and frame.QuantityInput.SetQuantity then Try("SetQuantity " .. qty, frame.QuantityInput.SetQuantity, frame.QuantityInput, qty) end
+    if frame.PriceInput and frame.PriceInput.SetAmount then Try("SetAmount " .. unit, frame.PriceInput.SetAmount, frame.PriceInput, unit) end
+    if frame.Duration and frame.Duration.SetDuration then Try("SetDuration " .. duration, frame.Duration.SetDuration, frame.Duration, duration) end
+    local function Read(name, fn) if fn then local ok, v = pcall(fn, frame); Auction.Log("Maske: " .. name .. " = " .. tostring(ok and v)) end end
+    Read("GetQuantity", frame.GetQuantity); Read("GetUnitPrice", frame.GetUnitPrice or frame.GetPrice); Read("GetDuration", frame.GetDuration)
+end
+
 function Auction.PostItem(id, qty, duration)
     local L = FW.L
     local bag = Auction.BagItems()[id]
     if not bag then Say(L.POST_NOT_IN_BAGS) return end
     qty = math.max(1, math.min(tonumber(qty) or bag.count, bag.count))
-    duration = duration or 2
+    duration = duration or 1
+    local root = G.AuctionHouseFrame
+    if not (root and root.SetPostItem) then Say(string.format(L.TRADE_API_MISSING, "AuctionHouseFrame")) return end
     Auction.LiveQuery(id, function(res, err)
-        local unit = res and res.listings[1] and res.listings[1].unit
         if not res then Say(L.TRADE_TIMEOUT) return end
+        local unit = res.listings[1] and res.listings[1].unit
         if not unit then
             local l = Auction.Latest(id)
             unit = l and l.min
         end
         if not unit then Say(L.POST_NO_PRICE) return end
-        -- Probe: manche Clients lehnen Preise ab, die nicht auf eine Stufe (z.B. ganze Silberstuecke) fallen
         local step = tonumber(Auction.db and Auction.db.settings and Auction.db.settings.postRound) or 1
         if step > 1 then unit = math.max(step, math.floor(unit / step) * step) end
         local ah = AH()
         local loc
         if G.ItemLocation and G.ItemLocation.CreateFromBagAndSlot then loc = G.ItemLocation:CreateFromBagAndSlot(bag.bag, bag.slot) end
+        if not loc then Say(string.format(L.TRADE_API_MISSING, "ItemLocation")) return end
         local deposit
         if res.commodity and ah.CalculateCommodityDeposit then
             local ok, d = pcall(ah.CalculateCommodityDeposit, id, duration, qty)
             deposit = ok and Num(d) or nil
-        elseif loc and ah.CalculateItemDeposit then
+        elseif ah.CalculateItemDeposit then
             local ok, d = pcall(ah.CalculateItemDeposit, loc, duration, qty)
             deposit = ok and Num(d) or nil
         end
         local m = Auction.PostMath(id, qty, unit, deposit)
-        local hours = ({ 12, 24, 48 })[duration] or 24
-        Auction.Confirm(string.format(L.POST_Q, qty, ItemName(id), Auction.Money(unit), Auction.Money(m.net), Auction.CutPercent(),
-            Auction.Money(m.deposit), hours, Auction.Money(m.vendor), m.worth and L.POST_GOOD or L.POST_BAD),
-            function()
-                if not loc then Say(string.format(L.TRADE_API_MISSING, "ItemLocation")) return end
-                local valid = "?"
-                if loc and loc.IsValid then local okv, v = pcall(loc.IsValid, loc); valid = tostring(okv and v) end
-                Auction.Log("--- Einstellen ---")
-                Auction.Log(string.format("Item %s, Menge %d, Dauer %d, Stueckpreis %d, Massenware %s", tostring(id), qty, duration, unit, tostring(res.commodity)))
-                do
-                    local fn = (G.C_Item and G.C_Item.GetItemInfo) or G.GetItemInfo
-                    local oki, iname, _, iq, _, _, _, _, istack, _, _, isell, _, _, ibind = pcall(fn, id)
-                    Auction.Log(string.format("Itemdaten: %s, Qualitaet %s, max. Stapel %s, Verkaufspreis %s, Bindungsart %s", tostring(iname), tostring(iq), tostring(istack), tostring(isell), tostring(ibind)))
-                    local okb, binfo = pcall(G.C_Container.GetContainerItemInfo, bag.bag, bag.slot)
-                    Auction.Log("Taschenplatz: " .. (okb and One(binfo) or "?"))
-                    Auction.Log(string.format("Geld %s, eigene Auktionen %s, Dauer-Auswahl %s", tostring(G.GetMoney and G.GetMoney()), tostring(ah.GetNumOwnedAuctions and select(2, pcall(ah.GetNumOwnedAuctions))), tostring(Auction.db and Auction.db.settings and Auction.db.settings.postDuration)))
-                    Auction.Log("Beste Angebote: " .. (res.listings[1] and (One(res.listings[1])) or "keine") .. " | " .. (res.listings[2] and (One(res.listings[2])) or "-"))
-                    Auction.Log("Einzelauktion: Menge im Angebot ist Teil von " .. tostring(bag.count) .. " in den Taschen")
-                end
-                for _, line in ipairs(Auction.ProbeText and Auction.ProbeText() or {}) do Auction.Log(line) end
-                if loc then
-                    local c = G.C_Item
-                    local okg, gid = pcall(function() return c.GetItemID(loc) end)
-                    local okc, cnt = pcall(function() return c.GetStackCount(loc) end)
-                    local okl, locked = pcall(function() return c.IsLocked(loc) end)
-                    Auction.Log(string.format("Ort: Item-ID %s, Stapel %s, gesperrt %s", tostring(okg and gid), tostring(okc and cnt), tostring(okl and locked)))
-                    if ah.GetItemCommodityStatus then
-                        local oks, st = pcall(ah.GetItemCommodityStatus, loc)
-                        Auction.Log("GetItemCommodityStatus: " .. tostring(oks and st))
-                    end
-                else
-                    Auction.Log("Ort fehlt (ItemLocation nicht verfuegbar)")
-                end
-                local info = string.format("%s, Tasche %d/%d, gueltig %s, Dauer %d, Menge %d, Stueckpreis %d", res.commodity and "Massenware" or "Einzelitem",
-                    bag.bag, bag.slot, valid, duration, qty, unit)
-                Auction.Track({ AUCTION_HOUSE_AUCTION_CREATED = true }, string.format(L.POST_DONE, qty, ItemName(id)), L.POST_NO_ANSWER, info)
-                local ok, e2
-                local r1, r2
-                if res.commodity then ok, e2, r1, r2 = pcall(ah.PostCommodity, loc, duration, qty, unit)
-                else ok, e2, r1, r2 = pcall(ah.PostItem, loc, duration, qty, nil, unit * qty) end
-                Auction.Log(string.format("Aufruf zurueck: ok=%s, Rueckgabe=%s, %s, %s", tostring(ok), tostring(e2), tostring(r1), tostring(r2)))
-                if not ok then Say(string.format(L.AUC_SCAN_FAILED, tostring(e2))) end
-            end)
+        Auction.Log(string.format("--- Maske: Item %s, Menge %d, Dauer %d, Stueckpreis %d, Massenware %s, Pfand %s ---", tostring(id), qty, duration, unit, tostring(res.commodity), tostring(deposit)))
+        maskUntil = (G.GetTime and G.GetTime() or 0) + 300
+        Try("SetPostItem", root.SetPostItem, root, loc)
+        local function Apply()
+            local frame = res.commodity and root.CommoditiesSellFrame or root.ItemSellFrame
+            Fill(frame, qty, unit, duration, res.commodity)
+        end
+        if G.C_Timer and G.C_Timer.After then
+            G.C_Timer.After(0.6, Apply)
+            G.C_Timer.After(2.0, Apply)       -- Blizzard setzt den Preis nach der eigenen Suche evtl. nochmal
+        else
+            Apply()
+        end
+        Say(string.format(L.POST_MASK_DONE, qty, ItemName(id), Auction.Money(unit), Auction.Money(m.net), Auction.Money(m.vendor), m.worth and L.POST_GOOD or L.POST_BAD))
     end)
 end
 

@@ -127,9 +127,9 @@ FW:AddLocale("enUS", {
     TRADE_BOUGHT = "Purchase sent: %d x %s.",
     TRADE_BUY_FAILED = "The purchase failed.",
     POST_COL_PRICE = "AH price", POST_COL_NET = "Net (fee)", POST_COL_VENDOR = "Vendor", POST_COL_VERDICT = "Beats vendor",
-    POST_BTN = "Post",
+    POST_BTN = "To AH window",
     POST_QTY = "Quantity:",
-    POST_QTY_HINT = "(empty = everything) - price is always the lowest offer",
+    POST_QTY_HINT = "(empty = everything) - fills the auction window, you click \"Create auction\"",
     POST_INFO = "%d items in your bags  |  fee %s %%  |  net is what you get after the fee",
     POST_NOT_IN_BAGS = "The item is no longer in your bags.",
     POST_NO_PRICE = "No price known for this item.",
@@ -147,6 +147,9 @@ FW:AddLocale("enUS", {
     POST_NO_ANSWER = "The auction house did not confirm: probably NOTHING was posted.",
     TRADE_NO_ANSWER = "The auction house did not confirm the action.",
     TRADE_BLOCKED = "The game blocks this auction house action for addons. Please do it in the normal auction house window.",
+    POST_MASK_DONE = "Filled in the auction window: %d x %s at %s each. You get %s after the fee, the vendor pays %s. %s Please check and click \"Create auction\" there.",
+    POST_MASK_BLOCKED = "The game blocked the \"Create auction\" button after the addon filled in the values.",
+    POST_CREATED = "The auction was created.",
 })
 
 FW:AddLocale("deDE", {
@@ -270,9 +273,9 @@ FW:AddLocale("deDE", {
     TRADE_BOUGHT = "Kauf abgeschickt: %d x %s.",
     TRADE_BUY_FAILED = "Der Kauf ist fehlgeschlagen.",
     POST_COL_PRICE = "AH-Preis", POST_COL_NET = "Netto (Gebühr)", POST_COL_VENDOR = "Händler", POST_COL_VERDICT = "Mehr als Händler",
-    POST_BTN = "Einstellen",
+    POST_BTN = "In AH-Fenster",
     POST_QTY = "Menge:",
-    POST_QTY_HINT = "(leer = alles) - der Preis ist immer das niedrigste Angebot",
+    POST_QTY_HINT = "(leer = alles) - füllt das Auktionsfenster, du klickst selbst auf \"Auktion erstellen\"",
     POST_INFO = "%d Items in deinen Taschen  |  Gebühr %s %%  |  Netto = was du nach der Gebühr bekommst",
     POST_NOT_IN_BAGS = "Das Item ist nicht mehr in deinen Taschen.",
     POST_NO_PRICE = "Für dieses Item ist kein Preis bekannt.",
@@ -290,4 +293,7 @@ FW:AddLocale("deDE", {
     POST_NO_ANSWER = "Das Auktionshaus hat nichts bestätigt: es wurde vermutlich NICHTS eingestellt.",
     TRADE_NO_ANSWER = "Das Auktionshaus hat die Aktion nicht bestätigt.",
     TRADE_BLOCKED = "Das Spiel sperrt diese Auktionshaus-Aktion für Addons. Bitte im normalen Auktionshaus-Fenster ausführen.",
+    POST_MASK_DONE = "Im Auktionsfenster eingetragen: %d x %s zu je %s. Du bekommst %s nach der Gebühr, der Händler zahlt %s. %s Bitte dort prüfen und auf \"Auktion erstellen\" klicken.",
+    POST_MASK_BLOCKED = "Das Spiel hat den Knopf \"Auktion erstellen\" blockiert, nachdem das Addon die Werte eingetragen hat.",
+    POST_CREATED = "Die Auktion wurde erstellt.",
 })

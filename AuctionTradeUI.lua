@@ -133,9 +133,9 @@ function Auction.BuildPostPage(parent)
     qty:SetPoint("LEFT", qtyLabel, "RIGHT", 6, 0)
     local dur = UI.CreateDropdown(page, 130, 22, {
         getOptions = function()
-            return { { value = 1, text = "12 h" }, { value = 2, text = "24 h" }, { value = 3, text = "48 h" } }
+            return { { value = 1, text = Auction.DurationLabel(1) }, { value = 2, text = Auction.DurationLabel(2) }, { value = 3, text = Auction.DurationLabel(3) } }
         end,
-        textOf = function(v) return ({ "12 h", "24 h", "48 h" })[tonumber(v) or 2] end,
+        textOf = function(v) return Auction.DurationLabel(tonumber(v) or 1) end,
         onChange = function(v) Set("postDuration", v) end,
     })
     dur:SetPoint("LEFT", qty, "RIGHT", 12, 0)
@@ -167,7 +167,7 @@ function Auction.BuildPostPage(parent)
             return x > y
         end)
         for i, d in ipairs(list) do
-            local r = page.rows[i] or MakeRow(page, i, colDefs, L.POST_BTN, function(data) Auction.PostItem(data.id, data.use, tonumber(Setting("postDuration", 2)) or 2) end)
+            local r = page.rows[i] or MakeRow(page, i, colDefs, L.POST_BTN, function(data) Auction.PostItem(data.id, data.use, tonumber(Setting("postDuration", 1)) or 1) end)
             r:ClearAllPoints()
             r:SetPoint("TOPLEFT", page.scroll.child, "TOPLEFT", 0, -(i - 1) * ROW_H)
             r:SetPoint("TOPRIGHT", page.scroll.child, "TOPRIGHT", 0, -(i - 1) * ROW_H)
@@ -184,7 +184,7 @@ function Auction.BuildPostPage(parent)
         page.scroll:SetContentHeight(math.max(#list * ROW_H, 10))
         page.info:SetText(string.format(L.POST_INFO, #list, Auction.CutPercent()))
     end
-    page.Refresh = function() dur:SetValue(tonumber(Setting("postDuration", 2)) or 2); Refresh() end
+    page.Refresh = function() dur:SetValue(tonumber(Setting("postDuration", 1)) or 1); Refresh() end
 
     qty.edit:SetScript("OnTextChanged", function() dirty, dirtyAt = true, Now() end)
     local ev = CreateFrame("Frame")
