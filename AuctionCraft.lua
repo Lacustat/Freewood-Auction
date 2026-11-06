@@ -164,6 +164,22 @@ function Auction.CraftCalc(outputId, outCount, mats)
     return r
 end
 
+-- Schwierigkeit eines Rezepts: 4 orange, 3 gelb, 2 gruen, 1 grau, nil unbekannt.
+-- Die Feldnamen (relativeDifficulty / difficulty) und die Zahlenreihenfolge sind im Forever-Client UNGEPRUEFT: /fwcraft probe.
+local NAMED = { optimal = 4, orange = 4, medium = 3, yellow = 3, easy = 2, green = 2, trivial = 1, gray = 1, grey = 1 }
+function Auction.NormalizeDifficulty(v)
+    if type(v) == "string" then return NAMED[string.lower(v)] end
+    if type(v) ~= "number" or Secret(v) then return nil end
+    local e = G.Enum and G.Enum.TradeskillRelativeDifficulty
+    if type(e) == "table" and e.Optimal ~= nil then
+        if v == e.Optimal then return 4 elseif v == e.Medium then return 3 elseif v == e.Easy then return 2 elseif v == e.Trivial then return 1 end
+        return nil
+    end
+    -- Retail-Reihenfolge: 0 optimal, 1 medium, 2 easy, 3 trivial
+    if v >= 0 and v <= 3 then return 4 - v end
+    return nil
+end
+
 -- Aus Gilden-Rezeptinfo: info = { it, m = { { i, n } } }
 function Auction.CraftFromInfo(info)
     if not info then return nil end
@@ -207,6 +223,7 @@ function Auction.CraftRecipes()
             if mats and (#mats > 0 or out) then
                 list[#list + 1] = {
                     rid = rid, name = info.name or ("#" .. rid), out = out, mats = mats,
+                    diff = Auction.NormalizeDifficulty(info.relativeDifficulty ~= nil and info.relativeDifficulty or info.difficulty),
                     calc = Auction.CraftCalc(out, count, mats),
                 }
             end
@@ -255,6 +272,34 @@ function Auction.ProbeText()
     lines[#lines + 1] = "Vorhanden: " .. (#have > 0 and table.concat(have, ", ") or "-")
     lines[#lines + 1] = "Fehlt: " .. (#miss > 0 and table.concat(miss, ", ") or "-")
     lines[#lines + 1] = "AH-Fenster offen: " .. tostring(Auction.IsOpen())
+    return lines
+end
+
+-- Felder eines Rezepts (fuer die Schwierigkeits-Zuordnung)
+function Auction.ProbeRecipe()
+    local ts = G.C_TradeSkillUI
+    local lines = {}
+    if not (ts and ts.GetAllRecipeIDs and ts.GetRecipeInfo) then return { "Berufe-API fehlt." } end
+    local ok, ids = pcall(ts.GetAllRecipeIDs)
+    if not ok or type(ids) ~= "table" or #ids == 0 then return { "Keine Rezepte (Beruf oeffnen)." } end
+    local e = G.Enum and G.Enum.TradeskillRelativeDifficulty
+    if e then
+        lines[#lines + 1] = string.format("Enum: Optimal=%s Medium=%s Easy=%s Trivial=%s", tostring(e.Optimal), tostring(e.Medium), tostring(e.Easy), tostring(e.Trivial))
+    else
+        lines[#lines + 1] = "Enum.TradeskillRelativeDifficulty fehlt (Retail-Reihenfolge angenommen)."
+    end
+    for n = 1, math.min(6, #ids) do
+        local okI, info = pcall(ts.GetRecipeInfo, ids[n])
+        if okI and type(info) == "table" then
+            local bits = {}
+            for k, v in pairs(info) do
+                if type(v) ~= "table" and type(v) ~= "function" and not Secret(v) then bits[#bits + 1] = k .. "=" .. tostring(v) end
+            end
+            table.sort(bits)
+            lines[#lines + 1] = string.format("#%s: %s -> Stufe %s", tostring(ids[n]), table.concat(bits, " "),
+                tostring(Auction.NormalizeDifficulty(info.relativeDifficulty ~= nil and info.relativeDifficulty or info.difficulty)))
+        end
+    end
     return lines
 end
 

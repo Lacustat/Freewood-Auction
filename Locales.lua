@@ -88,6 +88,9 @@ FW:AddLocale("enUS", {
     AUC_CUT_15 = "15 % (neutral auction house)",
     AUC_OPT_CRAFT_AUTO = "Open with the profession window",
     AUC_OPT_CRAFT_FOLLOW = "Attach to the profession window",
+    CRAFT_SKILL_all = "All recipes",
+    CRAFT_SKILL_skill = "Gives skill (orange, yellow, green)",
+    CRAFT_SKILL_sure = "Sure skill (orange, yellow)",
 })
 
 FW:AddLocale("deDE", {
@@ -172,4 +175,7 @@ FW:AddLocale("deDE", {
     AUC_CUT_15 = "15 % (neutrales Auktionshaus)",
     AUC_OPT_CRAFT_AUTO = "Mit dem Berufefenster öffnen",
     AUC_OPT_CRAFT_FOLLOW = "Am Berufefenster anheften",
+    CRAFT_SKILL_all = "Alle Rezepte",
+    CRAFT_SKILL_skill = "Gibt Skill (orange, gelb, grün)",
+    CRAFT_SKILL_sure = "Sicher Skill (orange, gelb)",
 })

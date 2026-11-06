@@ -15,6 +15,9 @@ local G = _G
 local ROW_H = 20
 local win, rows = nil, {}
 local list, sortKey, sortDesc = {}, "farm", true
+-- Schwierigkeit: Stufe -> Farbe (4 orange, 3 gelb, 2 gruen, 1 grau)
+local DIFF_HEX = { [4] = "ffff8040", [3] = "ffffd24a", [2] = "ff40bf40", [1] = "ff9a978c" }
+local SKILL_FILTERS = { "all", "skill", "sure" }
 local dirty, dirtyAt = true, 0
 
 local function Setting(k, d)
@@ -63,11 +66,16 @@ local function Sorted()
         local show = true
         if q ~= "" and not string.find(string.lower(rec.name or ""), q, 1, true) then show = false end
         if onlyProfit and not (c.profitFarm and c.profitFarm > 0) then show = false end
+        local sf = Setting("craftSkill", "all")
+        -- unbekannte Schwierigkeit bleibt sichtbar (sonst waere der Filter bei falscher Zuordnung leer)
+        if sf == "skill" and rec.diff and rec.diff < 2 then show = false end
+        if sf == "sure" and rec.diff and rec.diff < 3 then show = false end
         if show then out[#out + 1] = rec end
     end
     local function val(rec)
         local c = rec.calc
         if sortKey == "name" then return string.lower(rec.name or "") end
+        if sortKey == "diff" then return rec.diff or 0 end
         if sortKey == "ah" then return c.profitAH end
         return c.profitFarm
     end
@@ -78,6 +86,7 @@ local function Sorted()
         if y == nil then return true end
         if x == y then return (a.name or "") < (b.name or "") end
         if sortKey == "name" then return (not sortDesc) == (x < y) end
+        if sortKey == "diff" and x == y then return (a.name or "") < (b.name or "") end
         if sortDesc then return x > y end
         return x < y
     end)
@@ -154,7 +163,8 @@ local function Refresh()
         r:SetPoint("TOPLEFT", win.scroll.child, "TOPLEFT", 0, -(i - 1) * ROW_H)
         r:SetPoint("TOPRIGHT", win.scroll.child, "TOPRIGHT", 0, -(i - 1) * ROW_H)
         r.rec = rec
-        r.name:SetText(Name(rec) or "?")
+        local hex = rec.diff and DIFF_HEX[rec.diff]
+        r.name:SetText(hex and ("|c" .. hex .. (Name(rec) or "?") .. "|r") or (Name(rec) or "?"))
         r.farm:SetText(Auction.SignedMoney(rec.calc.profitFarm))
         r.ah:SetText(Auction.SignedMoney(rec.calc.profitAH))
         r:Show()
@@ -182,7 +192,7 @@ local function Build()
     if win then return win end
     local L = FW.L
     win = UI.CreatePanel(G.UIParent, "panel", "bronze")
-    win:SetSize(440, 520)
+    win:SetSize(470, 520)
     win:SetFrameStrata("HIGH")
     win:SetMovable(true)
     win:EnableMouse(true)
@@ -200,10 +210,22 @@ local function Build()
     win.filter = Edit(win, 200, 22)
     win.filter:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -54)
     win.filter.onChange = function() Refresh() end
+    win.skill = UI.CreateDropdown(win, 190, 22, {
+        getOptions = function()
+            return { { value = "all", text = L.CRAFT_SKILL_all }, { value = "skill", text = L.CRAFT_SKILL_skill }, { value = "sure", text = L.CRAFT_SKILL_sure } }
+        end,
+        textOf = function(v) return L["CRAFT_SKILL_" .. tostring(v)] or tostring(v) end,
+        onChange = function(v) Set("craftSkill", v); Refresh() end,
+    })
+    win.skill:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -54)
+    win.skill:SetValue(Setting("craftSkill", "all"))
+    win.filter:ClearAllPoints()
+    win.filter:SetPoint("LEFT", win.skill, "RIGHT", 8, 0)
+    win.filter:SetWidth(120)
     win.only = UI.CreateCheckbox(win, L.CRAFT_ONLY_PROFIT,
         function() return Setting("craftOnlyProfit", false) end,
         function(v) Set("craftOnlyProfit", v and true or false); Refresh() end)
-    win.only:SetPoint("LEFT", win.filter, "RIGHT", 12, 0)
+    win.only:SetPoint("LEFT", win.filter, "RIGHT", 10, 0)
     local function Head(text, key, w, anchorTo, point, rel, x)
         local b = UI.CreateButton(win, text, w, 20, function()
             if sortKey == key then sortDesc = not sortDesc else sortKey, sortDesc = key, (key ~= "name") end
@@ -215,7 +237,11 @@ local function Build()
     win.hAH = Head(L.CRAFT_COL_AH, "ah", 104, win, "TOPRIGHT", "TOPRIGHT", -22)
     win.hAH:SetPoint("TOPRIGHT", win, "TOPRIGHT", -22, -84)
     win.hFarm = Head(L.CRAFT_COL_FARM, "farm", 104, win.hAH, "RIGHT", "LEFT", -2)
-    win.hName = Head(L.CRAFT_COL_NAME, "name", 120, win, "TOPLEFT", "TOPLEFT", 14)
+    -- "Rezept": erster Klick sortiert nach Schwierigkeit (orange zuerst), naechster nach Name
+    win.hName = UI.CreateButton(win, L.CRAFT_COL_NAME, 120, 20, function()
+        if sortKey == "diff" then sortKey, sortDesc = "name", false else sortKey, sortDesc = "diff", true end
+        Refresh()
+    end)
     win.hName:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -84)
     win.scroll = UI.CreateScrollFrame(win)
     win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -108)
@@ -254,6 +280,10 @@ SLASH_FREEWOODCRAFT1 = "/fwcraft"
 SlashCmdList["FREEWOODCRAFT"] = function(msg)
     msg = tostring(msg or "")
     if FW.craftSlashHandler and FW.craftSlashHandler(msg) then return end
+    if string.lower(msg) == "probe" then
+        for _, l in ipairs(Auction.ProbeRecipe()) do FW:Print(l) end
+        return
+    end
     if string.lower(msg) == "auto" then
         Set("craftAuto", not Setting("craftAuto", true))
         FW:Print(Setting("craftAuto", true) and FW.L.CRAFT_AUTO_ON or FW.L.CRAFT_AUTO_OFF)
