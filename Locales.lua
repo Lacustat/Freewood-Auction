@@ -146,6 +146,7 @@ FW:AddLocale("enUS", {
     MINE_INFO = "%d auctions  |  %d undercut (someone is cheaper in the last scan)",
     POST_NO_ANSWER = "The auction house did not confirm: probably NOTHING was posted.",
     TRADE_NO_ANSWER = "The auction house did not confirm the action.",
+    TRADE_BLOCKED = "The game blocks this auction house action for addons. Please do it in the normal auction house window.",
 })
 
 FW:AddLocale("deDE", {
@@ -288,4 +289,5 @@ FW:AddLocale("deDE", {
     MINE_INFO = "%d Auktionen  |  %d unterboten (im letzten Scan ist jemand günstiger)",
     POST_NO_ANSWER = "Das Auktionshaus hat nichts bestätigt: es wurde vermutlich NICHTS eingestellt.",
     TRADE_NO_ANSWER = "Das Auktionshaus hat die Aktion nicht bestätigt.",
+    TRADE_BLOCKED = "Das Spiel sperrt diese Auktionshaus-Aktion für Addons. Bitte im normalen Auktionshaus-Fenster ausführen.",
 })

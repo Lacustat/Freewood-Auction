@@ -223,6 +223,12 @@ diag:SetScript("OnEvent", function(_, event, ...)
     local a = act
     if not a then return end
     if Interesting(event) then Auction.Log(string.format("Ereignis %s  %s", event, Describe(...))) end
+    if (event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN") and select(1, ...) == "Freewood-Auction" then
+        Say(FW.L.TRADE_BLOCKED)
+        Auction.Log("BLOCKIERT: der Client sperrt diese Funktion fuer Addons")
+        EndAction(a)
+        return
+    end
     if a.ok[event] then
         Say(a.okText)
         EndAction(a)
