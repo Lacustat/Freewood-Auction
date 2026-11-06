@@ -14,6 +14,7 @@ Scannt das Auktionshaus und merkt sich Preise (Minimum, Durchschnitt) mit einem 
 ### Funktionen
 - Scan per Knopf im Reiter „Auktion“; die Qualitäten sind wählbar (Standard ohne Grau).
 - Preise mit 14-Tage-Verlauf und Tooltip-Zeilen.
+- Handwerksgewinn (ab 0.3.0): Fenster neben dem Berufefenster mit Gewinn „selbst gefarmt“ (Farmzeit kostenlos, Händlerware zum Händlerpreis) und „alles im AH“ (niedrigster Preis), Erlös nach AH-Gebühr oder Händlerverkauf, Vergleich mit dem Verkauf des Rohmaterials. Spalte „Gewinn“ auch in den Gilden-Rezepten (Freewood-Guild ab 0.3.3).
 - Nur lokal: nichts wird geteilt.
 
 ### Abhängigkeiten
@@ -22,6 +23,9 @@ Scannt das Auktionshaus und merkt sich Preise (Minimum, Durchschnitt) mit einem 
 
 ### Befehle
 - `/fwauction`: Reiter öffnen
+- `/fwauction cut <Prozent>`: AH-Gebühr (Standard 5, neutrales AH 15)
+- `/fwauction probe`: prüft, welche Auktionshaus-Funktionen der Client bietet (nichts wird gekauft)
+- `/fwcraft`: Handwerksgewinn-Fenster; `/fwcraft auto`: automatisch mit dem Berufefenster öffnen ein/aus; `/fwcraft preis <Item-Link> <Kupfer>`: Händler-Einkaufspreis von Hand setzen
 
 ### Installation
 Den Ordner `Freewood-Auction` nach `World of Warcraft\_forever_\Interface\AddOns\` kopieren. Neue Dateien lädt das Spiel erst nach einem kompletten Neustart; ein `/reload` genügt nur, wenn sich bestehende Dateien geändert haben. Fehler sichtbar machen: `/console scriptErrors 1`, danach `/reload`.
@@ -43,6 +47,7 @@ Scans the auction house and remembers prices (minimum, average) with a short his
 ### Features
 - Scan by button in the “Auktion” tab; the qualities are selectable (grey excluded by default).
 - Prices with a 14-day history and tooltip lines.
+- Crafting profit (since 0.3.0): window beside the profession window with profit “self-farmed” (farming time is free, vendor goods at vendor price) and “all from AH” (lowest price), revenue after AH fee or vendor sale, comparison with selling the raw materials. A profit column also appears in the guild recipes (Freewood-Guild 0.3.3+).
 - Local only: nothing is shared.
 
 ### Dependencies
@@ -51,6 +56,9 @@ Scans the auction house and remembers prices (minimum, average) with a short his
 
 ### Commands
 - `/fwauction`: Reiter öffnen
+- `/fwauction cut <Prozent>`: AH-Gebühr (Standard 5, neutrales AH 15)
+- `/fwauction probe`: prüft, welche Auktionshaus-Funktionen der Client bietet (nichts wird gekauft)
+- `/fwcraft`: Handwerksgewinn-Fenster; `/fwcraft auto`: automatisch mit dem Berufefenster öffnen ein/aus; `/fwcraft preis <Item-Link> <Kupfer>`: Händler-Einkaufspreis von Hand setzen
 
 ### Installation
 Copy the folder `Freewood-Auction` to `World of Warcraft\_forever_\Interface\AddOns\`. New files only load after a full game restart; a `/reload` is enough only when existing files changed. To see errors: `/console scriptErrors 1`, then `/reload`.
