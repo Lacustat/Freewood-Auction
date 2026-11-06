@@ -150,6 +150,8 @@ FW:AddLocale("enUS", {
     POST_MASK_DONE = "Filled in the auction window: %d x %s at %s each. You get %s after the fee, the vendor pays %s. %s Please check and click \"Create auction\" there.",
     POST_MASK_BLOCKED = "The game blocked the \"Create auction\" button after the addon filled in the values.",
     POST_CREATED = "The auction was created.",
+    BUY_MASK_DONE = "Opened in the auction window: %d x %s, %s in total, from %s each. Expected profit: %s. Check the quantity there and click \"Buy\" yourself.",
+    BUY_DONE = "Purchase completed.",
 })
 
 FW:AddLocale("deDE", {
@@ -296,4 +298,6 @@ FW:AddLocale("deDE", {
     POST_MASK_DONE = "Im Auktionsfenster eingetragen: %d x %s zu je %s. Du bekommst %s nach der Gebühr, der Händler zahlt %s. %s Bitte dort prüfen und auf \"Auktion erstellen\" klicken.",
     POST_MASK_BLOCKED = "Das Spiel hat den Knopf \"Auktion erstellen\" blockiert, nachdem das Addon die Werte eingetragen hat.",
     POST_CREATED = "Die Auktion wurde erstellt.",
+    BUY_MASK_DONE = "Im Auktionsfenster geöffnet: %d x %s, insgesamt %s, ab %s pro Stück. Erwarteter Gewinn: %s. Bitte dort die Menge prüfen und selbst auf \"Kaufen\" klicken.",
+    BUY_DONE = "Kauf abgeschlossen.",
 })

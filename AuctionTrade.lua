@@ -108,7 +108,7 @@ local function ReadResults(q)
         end
     end
     table.sort(listings, function(a, b) return a.unit < b.unit end)
-    return { id = q.id, commodity = q.commodity, listings = listings }
+    return { id = q.id, key = q.key, commodity = q.commodity, listings = listings }
 end
 
 local function Finish(q, res, err)
@@ -354,45 +354,6 @@ evp:SetScript("OnEvent", function(_, event, unitPrice, totalPrice)
     end
 end)
 
--- d = { id, ah (Scan-Preis), ref (Wert) }; minProfit in Kupfer
-function Auction.BuyDeal(d, minProfit)
-    local L = FW.L
-    if purchase then Say(L.TRADE_BUSY) return end
-    local maxUnit = d.ref - (minProfit or 0)
-    Auction.LiveQuery(d.id, function(res, err)
-        if not res then Say(L.TRADE_TIMEOUT) return end
-        local ah = AH()
-        if res.commodity then
-            local qty = 0
-            for _, l in ipairs(res.listings) do
-                if l.unit <= maxUnit and qty < MAX_BUY then qty = qty + math.min(l.qty, MAX_BUY - qty) end
-            end
-            if qty == 0 then
-                local cheapest = res.listings[1] and Auction.Money(res.listings[1].unit) or "-"
-                Say(string.format(L.TRADE_NONE_LEFT, cheapest))
-                return
-            end
-            purchase = { id = d.id, qty = qty, ref = d.ref, maxUnit = maxUnit, scan = d.ah }
-            local ok, e2 = pcall(ah.StartCommoditiesPurchase, d.id, qty)
-            if not ok then purchase = nil Say(string.format(L.AUC_SCAN_FAILED, tostring(e2))) end
-        else
-            local l = res.listings[1]
-            if not l or l.unit > maxUnit then
-                Say(string.format(L.TRADE_NONE_LEFT, l and Auction.Money(l.unit) or "-"))
-                return
-            end
-            Auction.Confirm(string.format(L.TRADE_BUY_Q, 1, ItemName(d.id), Auction.Money(l.buyout or l.unit), Auction.Money(l.unit), Auction.Money(d.ah),
-                (Auction.Money(d.ref - l.unit))),
-                function()
-                    Auction.Track({ AUCTION_HOUSE_AUCTION_BOUGHT = true, AUCTION_HOUSE_PURCHASE_COMPLETED = true, AUCTION_BOUGHT = true },
-                        string.format(L.TRADE_BOUGHT, 1, ItemName(d.id)), L.TRADE_NO_ANSWER, "Gebot " .. tostring(l.auctionID))
-                    local ok, e2 = pcall(ah.PlaceBid, l.auctionID, l.buyout or l.unit)
-                    if not ok then Say(string.format(L.AUC_SCAN_FAILED, tostring(e2))) end
-                end)
-        end
-    end)
-end
-
 ------------------------------------------------------------------------
 -- Einstellen
 ------------------------------------------------------------------------
@@ -435,7 +396,7 @@ end
 -- Das Addon stellt NICHT selbst ein (der Client sperrt das fuer Addons). Es waehlt das Item im Blizzard-Fenster "Verkaufen" aus
 -- und traegt Menge, Preis und Dauer ein. Auf "Auktion erstellen" klickt der Spieler selbst.
 local maskWatch, maskUntil = CreateFrame("Frame"), 0
-for _, e in ipairs({ "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_POST_ERROR", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
+for _, e in ipairs({ "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_POST_ERROR", "AUCTION_HOUSE_PURCHASE_COMPLETED", "AUCTION_BOUGHT", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
     pcall(maskWatch.RegisterEvent, maskWatch, e)
 end
 maskWatch:SetScript("OnEvent", function(_, event, ...)
@@ -443,6 +404,9 @@ maskWatch:SetScript("OnEvent", function(_, event, ...)
     Auction.Log(string.format("Ereignis (Maske) %s  %s", event, Describe(...)))
     if event == "AUCTION_HOUSE_AUCTION_CREATED" then
         Say(FW.L.POST_CREATED)
+        FW:Fire("AUCTION_TRADE_DONE")
+    elseif event == "AUCTION_HOUSE_PURCHASE_COMPLETED" or event == "AUCTION_BOUGHT" then
+        Say(FW.L.BUY_DONE)
         FW:Fire("AUCTION_TRADE_DONE")
     elseif (event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN") and select(1, ...) == "Freewood-Auction" then
         Say(FW.L.POST_MASK_BLOCKED)
@@ -515,6 +479,42 @@ end
 ------------------------------------------------------------------------
 -- Eigene Auktionen
 ------------------------------------------------------------------------
+
+-- Kauf als Maske: Das Addon prueft live, ob das Schnaeppchen noch da ist, und oeffnet das Item im Blizzard-Kaufansicht.
+-- Auf "Kaufen" klickt der Spieler selbst (der Client sperrt den Kauf fuer Addons).
+-- d = { id, ah (Scan-Preis), ref (Wert) }; minProfit in Kupfer
+function Auction.BuyDeal(d, minProfit)
+    local L = FW.L
+    local maxUnit = d.ref - (minProfit or 0)
+    Auction.LiveQuery(d.id, function(res, err)
+        if not res then Say(L.TRADE_TIMEOUT) return end
+        local qty, total, cheapest = 0, 0, res.listings[1] and res.listings[1].unit
+        for _, l in ipairs(res.listings) do
+            if l.unit <= maxUnit then
+                local take = res.commodity and math.min(l.qty, MAX_BUY - qty) or 1
+                if take > 0 and (res.commodity or qty == 0) then qty = qty + take total = total + take * l.unit end
+            end
+        end
+        if qty == 0 then Say(string.format(L.TRADE_NONE_LEFT, cheapest and Auction.Money(cheapest) or "-")) return end
+        local root = G.AuctionHouseFrame
+        if not (root and root.SelectBrowseResult and res.key) then Say(string.format(L.TRADE_API_MISSING, "AuctionHouseFrame")) return end
+        local first = res.listings[1]
+        local browse = { itemKey = res.key, minPrice = first.unit, totalQuantity = qty, containsOwnerItem = false }
+        Auction.Log(string.format("--- Kauf-Maske: Item %s, Menge %d, Summe %s, hoechster Stueckpreis %d, Massenware %s ---", tostring(d.id), qty, tostring(total), maxUnit, tostring(res.commodity)))
+        maskUntil = (G.GetTime and G.GetTime() or 0) + 300
+        Try("SelectBrowseResult", root.SelectBrowseResult, root, browse)
+        if res.commodity then
+            local function Apply()
+                local bf = root.CommoditiesBuyFrame
+                local disp = bf and (bf.BuyDisplay or bf)
+                local qi = disp and disp.QuantityInput
+                if qi and qi.SetQuantity then Try("Kauf SetQuantity " .. qty, qi.SetQuantity, qi, qty) else Auction.Log("Kauf-Maske: QuantityInput nicht gefunden") end
+            end
+            if G.C_Timer and G.C_Timer.After then G.C_Timer.After(0.8, Apply) G.C_Timer.After(2.0, Apply) end
+        end
+        Say(string.format(L.BUY_MASK_DONE, qty, ItemName(d.id), Auction.Money(total), Auction.Money(first.unit), Auction.Money(d.ref * qty - total)))
+    end)
+end
 
 function Auction.QueryOwned()
     local ah = AH()

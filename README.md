@@ -75,3 +75,6 @@ Copy the folder `Freewood-Auction` to `World of Warcraft\_forever_\Interface\Add
 
 ### License
 GPL-3.0, see `LICENSE`.
+
+
+**Kaufen als Maske / Buying as mask (0.7.0):** DE: Das Spiel sperrt den Kauf durch Addons. Ein Klick auf „Kaufen“ bei den Schnäppchen prüft live das Angebot, öffnet das Item in der Blizzard-Kaufansicht und trägt die Menge ein; „Kaufen“ klickst du selbst. EN: The client blocks addon purchases. The deals page checks the offer live, opens the item in Blizzard's buy view and fills in the quantity; you click "Buy" yourself.
