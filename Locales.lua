@@ -91,6 +91,11 @@ FW:AddLocale("enUS", {
     CRAFT_SKILL_all = "All recipes",
     CRAFT_SKILL_skill = "Gives skill (orange, yellow, green)",
     CRAFT_SKILL_sure = "Sure skill (orange, yellow)",
+    CRAFT_MAT_all = "Material: all",
+    CRAFT_MAT_farm = "Only self-farmed (no vendor goods)",
+    CRAFT_MAT_vendor = "Needs vendor goods",
+    CRAFT_COL_VENDOR = "Vendor goods",
+    CRAFT_ALL_FARM = "farmed",
 })
 
 FW:AddLocale("deDE", {
@@ -178,4 +183,9 @@ FW:AddLocale("deDE", {
     CRAFT_SKILL_all = "Alle Rezepte",
     CRAFT_SKILL_skill = "Gibt Skill (orange, gelb, grün)",
     CRAFT_SKILL_sure = "Sicher Skill (orange, gelb)",
+    CRAFT_MAT_all = "Material: alles",
+    CRAFT_MAT_farm = "Nur selbst gefarmt (ohne Händlerware)",
+    CRAFT_MAT_vendor = "Braucht Händlerware",
+    CRAFT_COL_VENDOR = "Händlerware",
+    CRAFT_ALL_FARM = "gefarmt",
 })

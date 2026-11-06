@@ -133,6 +133,10 @@ function Auction.CraftCalc(outputId, outCount, mats)
                 line.ahUnit = ah                  -- nil = unbekannt
                 if ah then r.rawNet = r.rawNet + math.floor(ah * (1 - cut) + 0.5) * n end
             end
+            if line.src == "vendor" then
+                r.vendorCost = (r.vendorCost or 0) + vb * n
+                r.vendorKinds = (r.vendorKinds or 0) + 1
+            end
             r.costFarm = r.costFarm + line.farmUnit * n
             if line.ahUnit then r.costAH = r.costAH + line.ahUnit * n else r.unknownAH = true end
             if line.src == "none" then r.unknownMats = true end

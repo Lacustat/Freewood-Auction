@@ -66,6 +66,9 @@ local function Sorted()
         local show = true
         if q ~= "" and not string.find(string.lower(rec.name or ""), q, 1, true) then show = false end
         if onlyProfit and not (c.profitFarm and c.profitFarm > 0) then show = false end
+        local mf = Setting("craftMat", "all")
+        if mf == "farm" and rec.calc.vendorKinds then show = false end
+        if mf == "vendor" and not rec.calc.vendorKinds then show = false end
         local sf = Setting("craftSkill", "all")
         -- unbekannte Schwierigkeit bleibt sichtbar (sonst waere der Filter bei falscher Zuordnung leer)
         if sf == "skill" and rec.diff and rec.diff < 2 then show = false end
@@ -76,6 +79,7 @@ local function Sorted()
         local c = rec.calc
         if sortKey == "name" then return string.lower(rec.name or "") end
         if sortKey == "diff" then return rec.diff or 0 end
+        if sortKey == "vend" then return c.vendorCost or 0 end
         if sortKey == "ah" then return c.profitAH end
         return c.profitFarm
     end
@@ -86,7 +90,7 @@ local function Sorted()
         if y == nil then return true end
         if x == y then return (a.name or "") < (b.name or "") end
         if sortKey == "name" then return (not sortDesc) == (x < y) end
-        if sortKey == "diff" and x == y then return (a.name or "") < (b.name or "") end
+        if (sortKey == "diff" or sortKey == "vend") and x == y then return (a.name or "") < (b.name or "") end
         if sortDesc then return x > y end
         return x < y
     end)
@@ -138,9 +142,12 @@ local function GetRow(i)
     r.farm = UI.CreateLabel(r, "", { size = 11, justify = "RIGHT" })
     r.farm:SetPoint("RIGHT", r.ah, "LEFT", -4, 0)
     r.farm:SetWidth(100)
+    r.vend = UI.CreateLabel(r, "", { size = 11, justify = "RIGHT" })
+    r.vend:SetPoint("RIGHT", r.farm, "LEFT", -4, 0)
+    r.vend:SetWidth(84)
     r.name = UI.CreateLabel(r, "", { size = 12 })
     r.name:SetPoint("LEFT", r, "LEFT", 2, 0)
-    r.name:SetPoint("RIGHT", r.farm, "LEFT", -4, 0)
+    r.name:SetPoint("RIGHT", r.vend, "LEFT", -4, 0)
     r.name:SetWordWrap(false)
     r:SetScript("OnEnter", Tooltip)
     r:SetScript("OnLeave", function() if G.GameTooltip then G.GameTooltip:Hide() end end)
@@ -165,6 +172,8 @@ local function Refresh()
         r.rec = rec
         local hex = rec.diff and DIFF_HEX[rec.diff]
         r.name:SetText(hex and ("|c" .. hex .. (Name(rec) or "?") .. "|r") or (Name(rec) or "?"))
+        local vc = rec.calc.vendorCost
+        r.vend:SetText(vc and ("|cffd9b45a" .. Auction.Money(vc) .. "|r") or ("|cff66aa66" .. FW.L.CRAFT_ALL_FARM .. "|r"))
         r.farm:SetText(Auction.SignedMoney(rec.calc.profitFarm))
         r.ah:SetText(Auction.SignedMoney(rec.calc.profitAH))
         r:Show()
@@ -192,7 +201,7 @@ local function Build()
     if win then return win end
     local L = FW.L
     win = UI.CreatePanel(G.UIParent, "panel", "bronze")
-    win:SetSize(470, 520)
+    win:SetSize(560, 520)
     win:SetFrameStrata("HIGH")
     win:SetMovable(true)
     win:EnableMouse(true)
@@ -219,6 +228,15 @@ local function Build()
     })
     win.skill:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -54)
     win.skill:SetValue(Setting("craftSkill", "all"))
+    win.mat = UI.CreateDropdown(win, 250, 22, {
+        getOptions = function()
+            return { { value = "all", text = L.CRAFT_MAT_all }, { value = "farm", text = L.CRAFT_MAT_farm }, { value = "vendor", text = L.CRAFT_MAT_vendor } }
+        end,
+        textOf = function(v) return L["CRAFT_MAT_" .. tostring(v)] or tostring(v) end,
+        onChange = function(v) Set("craftMat", v); Refresh() end,
+    })
+    win.mat:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -82)
+    win.mat:SetValue(Setting("craftMat", "all"))
     win.filter:ClearAllPoints()
     win.filter:SetPoint("LEFT", win.skill, "RIGHT", 8, 0)
     win.filter:SetWidth(120)
@@ -235,16 +253,21 @@ local function Build()
         return b
     end
     win.hAH = Head(L.CRAFT_COL_AH, "ah", 104, win, "TOPRIGHT", "TOPRIGHT", -22)
-    win.hAH:SetPoint("TOPRIGHT", win, "TOPRIGHT", -22, -84)
+    win.hAH:SetPoint("TOPRIGHT", win, "TOPRIGHT", -22, -112)
     win.hFarm = Head(L.CRAFT_COL_FARM, "farm", 104, win.hAH, "RIGHT", "LEFT", -2)
+    win.hVend = UI.CreateButton(win, L.CRAFT_COL_VENDOR, 88, 20, function()
+        if sortKey == "vend" then sortDesc = not sortDesc else sortKey, sortDesc = "vend", false end
+        Refresh()
+    end)
+    win.hVend:SetPoint("RIGHT", win.hFarm, "LEFT", -2, 0)
     -- "Rezept": erster Klick sortiert nach Schwierigkeit (orange zuerst), naechster nach Name
     win.hName = UI.CreateButton(win, L.CRAFT_COL_NAME, 120, 20, function()
         if sortKey == "diff" then sortKey, sortDesc = "name", false else sortKey, sortDesc = "diff", true end
         Refresh()
     end)
-    win.hName:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -84)
+    win.hName:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -112)
     win.scroll = UI.CreateScrollFrame(win)
-    win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -108)
+    win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -136)
     win.scroll:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -14, 14)
     win:SetScript("OnShow", function() Mark(); Refresh() end)
     win:SetScript("OnUpdate", function(self, elapsed)
