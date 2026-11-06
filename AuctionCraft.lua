@@ -327,6 +327,8 @@ G.SlashCmdList["FREEWOODAUCTION"] = function(msg)
         local n = tonumber(string.match(msg, "%d+"))
         if Auction.db and Auction.db.settings then Auction.db.settings.postRound = n end
         FW:Print(n > 1 and string.format("Einstell-Preis wird auf %d Kupfer abgerundet (Test).", n) or "Einstell-Preis wird nicht gerundet.")
+    elseif msg == "frames" then
+        if Auction.DumpFrames and Auction.DumpFrames() then FW:Print("Fenster-Aufbau steht im Protokoll (nach /reload in SavedVariables).") else FW:Print("Auktionshaus-Fenster nicht gefunden.") end
     elseif msg == "probe" then
         for _, l in ipairs(Auction.ProbeText()) do FW:Print(l) end
     elseif arg then

@@ -154,6 +154,54 @@ function Auction.LiveQuery(itemID, cb)
 end
 
 ------------------------------------------------------------------------
+-- Nur lesen: Aufbau des Blizzard-Auktionshaus-Fensters ins Protokoll schreiben (/fwauction frames)
+------------------------------------------------------------------------
+
+function Auction.DumpFrames()
+    local root = G.AuctionHouseFrame
+    if type(root) ~= "table" then Auction.Log("AuctionHouseFrame fehlt (Auktionshaus nicht geoeffnet?)") return false end
+    local function Dump(t, label)
+        if type(t) ~= "table" then Auction.Log(label .. ": kein Objekt") return end
+        local fns, subs, vals = {}, {}, {}
+        for k, v in pairs(t) do
+            local tv = type(v)
+            local name = tostring(k)
+            if tv == "function" then fns[#fns + 1] = name
+            elseif tv == "table" then
+                local typ = ""
+                if v.GetObjectType then local ok, o = pcall(v.GetObjectType, v); if ok then typ = ":" .. tostring(o) end end
+                subs[#subs + 1] = name .. typ
+            elseif not Secret(v) and (tv == "number" or tv == "string" or tv == "boolean") then vals[#vals + 1] = name .. "=" .. tostring(v) end
+        end
+        table.sort(fns); table.sort(subs); table.sort(vals)
+        local function Out(kind, list)
+            local line = ""
+            for _, n in ipairs(list) do
+                if #line + #n > 230 then Auction.Log(label .. " " .. kind .. ": " .. line) line = "" end
+                line = line .. n .. ", "
+            end
+            if line ~= "" then Auction.Log(label .. " " .. kind .. ": " .. line) end
+        end
+        Out("Funktionen", fns); Out("Unterobjekte", subs); Out("Werte", vals)
+    end
+    Auction.Log("--- Blizzard-Auktionshaus-Fenster ---")
+    Dump(root, "AuctionHouseFrame")
+    local seen = {}
+    for k, v in pairs(root) do
+        if type(k) == "string" and type(v) == "table" and (string.find(k, "Sell") or string.find(k, "Frame") or string.find(k, "Posting")) and not seen[k] then
+            seen[k] = true
+            Dump(v, "AuctionHouseFrame." .. k)
+            for k2, v2 in pairs(v) do
+                if type(k2) == "string" and type(v2) == "table" and (string.find(k2, "Price") or string.find(k2, "Quantity") or string.find(k2, "Duration") or string.find(k2, "Create") or string.find(k2, "Post") or string.find(k2, "Item")) then
+                    Dump(v2, "AuctionHouseFrame." .. k .. "." .. k2)
+                end
+            end
+        end
+    end
+    return true
+end
+
+------------------------------------------------------------------------
 -- Rueckmeldung des Auktionshauses: nach einer Aktion hoeren wir kurz auf alle AH-/Fehler-Ereignisse,
 -- melden Erfolg nur bei einem echten Bestaetigungs-Ereignis und zeigen sonst, was das Spiel gesagt hat.
 ------------------------------------------------------------------------
