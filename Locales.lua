@@ -144,6 +144,8 @@ FW:AddLocale("enUS", {
     MINE_CANCEL_Q = "Cancel the auction of %d x %s?",
     MINE_CANCELED = "Auction cancelled.",
     MINE_INFO = "%d auctions  |  %d undercut (someone is cheaper in the last scan)",
+    POST_NO_ANSWER = "The auction house did not confirm: probably NOTHING was posted.",
+    TRADE_NO_ANSWER = "The auction house did not confirm the action.",
 })
 
 FW:AddLocale("deDE", {
@@ -284,4 +286,6 @@ FW:AddLocale("deDE", {
     MINE_CANCEL_Q = "Die Auktion von %d x %s abbrechen?",
     MINE_CANCELED = "Auktion abgebrochen.",
     MINE_INFO = "%d Auktionen  |  %d unterboten (im letzten Scan ist jemand günstiger)",
+    POST_NO_ANSWER = "Das Auktionshaus hat nichts bestätigt: es wurde vermutlich NICHTS eingestellt.",
+    TRADE_NO_ANSWER = "Das Auktionshaus hat die Aktion nicht bestätigt.",
 })

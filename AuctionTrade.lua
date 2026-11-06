@@ -154,6 +154,59 @@ function Auction.LiveQuery(itemID, cb)
 end
 
 ------------------------------------------------------------------------
+-- Rueckmeldung des Auktionshauses: nach einer Aktion hoeren wir kurz auf alle AH-/Fehler-Ereignisse,
+-- melden Erfolg nur bei einem echten Bestaetigungs-Ereignis und zeigen sonst, was das Spiel gesagt hat.
+------------------------------------------------------------------------
+
+local act
+local diag = CreateFrame("Frame")
+local function Describe(...)
+    local t = {}
+    for i = 1, select("#", ...) do
+        local v = select(i, ...)
+        if type(v) == "table" then v = "<table>" elseif Secret(v) then v = "<geheim>" end
+        t[#t + 1] = tostring(v)
+    end
+    return table.concat(t, ", ")
+end
+
+local function EndAction(a)
+    if act ~= a then return end
+    act = nil
+    if diag.UnregisterAllEvents then pcall(diag.UnregisterAllEvents, diag) end
+end
+
+diag:SetScript("OnEvent", function(_, event, ...)
+    local a = act
+    if not a then return end
+    if a.ok[event] then
+        Say(a.okText)
+        EndAction(a)
+        FW:Fire("AUCTION_TRADE_DONE")
+        return
+    end
+    if string.find(event, "AUCTION") or string.find(event, "ERROR") or string.find(event, "COMMODITY") then
+        Say("[AH] " .. event .. " " .. Describe(...))
+        if a.fail[event] then EndAction(a) end
+    end
+end)
+
+-- name: Beschreibung, ok: { EVENT = true }, okText: Meldung bei Erfolg
+function Auction.Track(okEvents, okText, failText, info)
+    local a = { ok = okEvents, okText = okText, fail = { AUCTION_HOUSE_POST_ERROR = true, UI_ERROR_MESSAGE = false } }
+    act = a
+    if diag.RegisterAllEvents then pcall(diag.RegisterAllEvents, diag) end
+    if G.C_Timer and G.C_Timer.After then
+        G.C_Timer.After(6, function()
+            if act == a then
+                Say(failText .. (info and (" (" .. info .. ")") or ""))
+                EndAction(a)
+            end
+        end)
+    end
+end
+
+------------------------------------------------------------------------
 -- Kaufen
 ------------------------------------------------------------------------
 
@@ -231,9 +284,10 @@ function Auction.BuyDeal(d, minProfit)
             Auction.Confirm(string.format(L.TRADE_BUY_Q, 1, ItemName(d.id), Auction.Money(l.buyout or l.unit), Auction.Money(l.unit), Auction.Money(d.ah),
                 (Auction.Money(d.ref - l.unit))),
                 function()
+                    Auction.Track({ AUCTION_HOUSE_AUCTION_BOUGHT = true, AUCTION_HOUSE_PURCHASE_COMPLETED = true, AUCTION_BOUGHT = true },
+                        string.format(L.TRADE_BOUGHT, 1, ItemName(d.id)), L.TRADE_NO_ANSWER, "Gebot " .. tostring(l.auctionID))
                     local ok, e2 = pcall(ah.PlaceBid, l.auctionID, l.buyout or l.unit)
-                    if ok then Say(string.format(L.TRADE_BOUGHT, 1, ItemName(d.id))) FW:Fire("AUCTION_TRADE_DONE")
-                    else Say(string.format(L.AUC_SCAN_FAILED, tostring(e2))) end
+                    if not ok then Say(string.format(L.AUC_SCAN_FAILED, tostring(e2))) end
                 end)
         end
     end)
@@ -303,11 +357,15 @@ function Auction.PostItem(id, qty, duration)
             Auction.Money(m.deposit), hours, Auction.Money(m.vendor), m.worth and L.POST_GOOD or L.POST_BAD),
             function()
                 if not loc then Say(string.format(L.TRADE_API_MISSING, "ItemLocation")) return end
+                local valid = "?"
+                if loc and loc.IsValid then local okv, v = pcall(loc.IsValid, loc); valid = tostring(okv and v) end
+                local info = string.format("%s, Tasche %d/%d, gueltig %s, Dauer %d, Menge %d, Stueckpreis %d", res.commodity and "Massenware" or "Einzelitem",
+                    bag.bag, bag.slot, valid, duration, qty, unit)
+                Auction.Track({ AUCTION_HOUSE_AUCTION_CREATED = true }, string.format(L.POST_DONE, qty, ItemName(id)), L.POST_NO_ANSWER, info)
                 local ok, e2
                 if res.commodity then ok, e2 = pcall(ah.PostCommodity, loc, duration, qty, unit)
                 else ok, e2 = pcall(ah.PostItem, loc, duration, qty, nil, unit * qty) end
-                if ok then Say(string.format(L.POST_DONE, qty, ItemName(id))) FW:Fire("AUCTION_TRADE_DONE")
-                else Say(string.format(L.AUC_SCAN_FAILED, tostring(e2))) end
+                if not ok then Say(string.format(L.AUC_SCAN_FAILED, tostring(e2))) end
             end)
     end)
 end
@@ -348,7 +406,8 @@ function Auction.CancelOwned(e)
     if not Auction.TradeReady() then return end
     Auction.Confirm(string.format(L.MINE_CANCEL_Q, e.qty, ItemName(e.id)), function()
         local ah = AH()
+        Auction.Track({ AUCTION_CANCELED = true }, L.MINE_CANCELED, L.TRADE_NO_ANSWER, "Auktion " .. tostring(e.auctionID))
         local ok, err = pcall(ah.CancelAuction, e.auctionID)
-        if ok then Say(L.MINE_CANCELED) FW:Fire("AUCTION_TRADE_DONE") else Say(string.format(L.AUC_SCAN_FAILED, tostring(err))) end
+        if not ok then Say(string.format(L.AUC_SCAN_FAILED, tostring(err))) end
     end)
 end
