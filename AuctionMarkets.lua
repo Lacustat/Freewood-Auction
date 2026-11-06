@@ -24,6 +24,24 @@ local ICONS = {
     [13] = "INV_Misc_Key_03", [15] = "INV_Misc_Rune_01", [16] = "INV_Inscription_Tradeskill01", [17] = "INV_Pet_BattlePetTraining",
     [18] = "INV_Misc_Token_ArgentDawn3",
 }
+-- Symbole der Unterkategorien: SUBICONS[Klasse][Unterklasse]; fehlt ein Eintrag, gilt das Symbol der Hauptkategorie
+local SUBICONS = {
+    [0] = { [1] = "INV_Potion_54", [2] = "INV_Potion_28", [3] = "INV_Potion_71", [5] = "INV_Misc_Food_15", [7] = "INV_Misc_Bandage_12", [8] = "INV_Misc_Note_01" },
+    [1] = { [0] = "INV_Misc_Bag_08", [1] = "INV_Misc_Bag_09", [2] = "INV_Misc_Bag_10", [3] = "INV_Misc_Bag_11", [4] = "INV_Misc_Bag_12" },
+    [2] = { [0] = "INV_Axe_04", [1] = "INV_Axe_09", [2] = "INV_Weapon_Bow_05", [3] = "INV_Weapon_Rifle_01", [4] = "INV_Mace_01", [5] = "INV_Mace_04",
+        [6] = "INV_Spear_06", [7] = "INV_Sword_04", [8] = "INV_Sword_27", [10] = "INV_Staff_08", [13] = "INV_Weapon_Hand_01", [14] = "INV_Misc_Bone_01",
+        [15] = "INV_Weapon_ShortBlade_05", [16] = "INV_ThrowingKnife_01", [18] = "INV_Weapon_Crossbow_01", [19] = "INV_Wand_01", [20] = "INV_Fishingpole_01" },
+    [4] = { [0] = "INV_Misc_Cape_01", [1] = "INV_Chest_Cloth_17", [2] = "INV_Chest_Leather_03", [3] = "INV_Chest_Chain_05", [4] = "INV_Chest_Plate07",
+        [6] = "INV_Shield_04", [7] = "INV_Misc_Book_07", [8] = "INV_Misc_Idol_01", [9] = "INV_Misc_Idol_02", [10] = "INV_Misc_Idol_03" },
+    [6] = { [2] = "INV_Ammo_Arrow_02", [3] = "INV_Ammo_Bullet_02" },
+    [7] = { [1] = "INV_Gizmo_01", [4] = "INV_Misc_Gem_01", [5] = "INV_Fabric_Linen_01", [6] = "INV_Misc_LeatherScrap_02", [7] = "INV_Ingot_03",
+        [8] = "INV_Misc_Food_15", [9] = "INV_Misc_Herb_01", [10] = "INV_Elemental_Mote_Air01", [11] = "INV_Misc_Gear_01", [12] = "INV_Enchant_DustArcane",
+        [13] = "INV_Misc_Gem_Variety_01" },
+    [9] = { [0] = "INV_Misc_Book_09", [1] = "INV_Misc_ArmorKit_17", [2] = "INV_Fabric_Linen_01", [3] = "INV_Misc_Gear_01", [4] = "INV_Hammer_20",
+        [5] = "INV_Misc_Food_15", [6] = "INV_Potion_24", [7] = "INV_Misc_Bandage_12", [8] = "INV_Enchant_DustArcane", [9] = "INV_Fishingpole_01",
+        [10] = "INV_Misc_Gem_01" },
+    [11] = { [2] = "INV_Misc_Quiver_03", [3] = "INV_Misc_Ammo_Bullet_01" },
+}
 local ORDER = { 2, 4, 1, 0, 7, 6, 11, 9, 5, 12, 13, 15, 3, 8, 10, 14, 16, 17, 18 }
 local GREEN, RED = "ff66dd66", "ffee6655"
 
@@ -69,6 +87,31 @@ function Auction.ItemClassOf(id)
     return cls, sub
 end
 
+-- Name eines Items: erst aus dem Scan, sonst vom Spiel (laedt bei Bedarf nach); nil, solange unbekannt
+local asked = {}
+function Auction.ItemName(id)
+    local ok, realm = pcall(Auction.Realm)
+    local n = ok and realm and realm.names and realm.names[id]
+    if type(n) == "string" and n ~= "" and not Secret(n) then return n end
+    local v
+    if G.C_Item and G.C_Item.GetItemNameByID then
+        local ok2, r = pcall(G.C_Item.GetItemNameByID, id)
+        if ok2 and type(r) == "string" and r ~= "" and not Secret(r) then v = r end
+    end
+    if not v then
+        local fn = (G.C_Item and G.C_Item.GetItemInfo) or G.GetItemInfo
+        if fn then
+            local ok3, r = pcall(fn, id)
+            if ok3 and type(r) == "string" and r ~= "" and not Secret(r) then v = r end
+        end
+    end
+    if not v and not asked[id] and G.C_Item and G.C_Item.RequestLoadItemDataByID then
+        asked[id] = true
+        pcall(G.C_Item.RequestLoadItemDataByID, id)
+    end
+    return v
+end
+
 local function ClassName(cls)
     local fn = (G.C_Item and G.C_Item.GetItemClassInfo) or G.GetItemClassInfo
     if fn then
@@ -109,7 +152,7 @@ function Auction.MarketCategories()
         c.name = ClassName(cls)
         c.icon = "Interface\\Icons\\" .. (ICONS[cls] or "INV_Misc_QuestionMark")
         local subs = {}
-        for sub, n in pairs(c.subs) do subs[#subs + 1] = { sub = sub, name = SubName(cls, sub), count = n } end
+        for sub, n in pairs(c.subs) do subs[#subs + 1] = { sub = sub, name = SubName(cls, sub), count = n, icon = "Interface\\Icons\\" .. ((SUBICONS[cls] and SUBICONS[cls][sub]) or ICONS[cls] or "INV_Misc_QuestionMark") } end
         table.sort(subs, function(a, b) return a.sub < b.sub end)
         c.subs = subs
         out[#out + 1] = c
@@ -144,16 +187,16 @@ function Auction.MarketList(cls, sub, nameFilter)
     local mode = Setting("mode", "avg")
     if Auction.db and Auction.db.settings and Auction.db.settings.mode then mode = Auction.db.settings.mode end
     local out = {}
-    local sumD, nD, sumW, nW = 0, 0, 0, 0
+    local chD, chW = {}, {}
     local filter = nameFilter and nameFilter ~= "" and string.lower(nameFilter) or nil
     local names = Auction.Realm().names or {}
     for id in pairs(Auction.Realm().items) do
         local c, s = Auction.ItemClassOf(id)
         if c == cls and (sub == nil or s == sub) then
             local show = true
+            local itemName = Auction.ItemName(id)
             if filter then
-                local n = names[id]
-                show = type(n) == "string" and string.find(string.lower(n), filter, 1, true) ~= nil
+                show = itemName ~= nil and string.find(string.lower(itemName), filter, 1, true) ~= nil
             end
             local hist = Auction.History(id)
             local l = hist[1]
@@ -161,18 +204,24 @@ function Auction.MarketList(cls, sub, nameFilter)
                 local price = mode == "min" and l.min or l.avg
                 local d, w = Changes(hist, price, mode)
                 if (l.qty or 0) >= 3 then
-                    if d then sumD, nD = sumD + d, nD + 1 end
-                    if w then sumW, nW = sumW + w, nW + 1 end
+                    if d then chD[#chD + 1] = d end
+                    if w then chW[#chW + 1] = w end
                 end
                 if show then
                     local spark = {}
                     for i = math.min(#hist, SPARK_N), 1, -1 do spark[#spark + 1] = mode == "min" and hist[i].min or hist[i].avg end
-                    out[#out + 1] = { id = id, price = price, min = l.min, avg = l.avg, qty = l.qty or 0, day = d, week = w, spark = spark, name = names[id] }
+                    out[#out + 1] = { id = id, price = price, min = l.min, avg = l.avg, qty = l.qty or 0, day = d, week = w, spark = spark, name = itemName }
                 end
             end
         end
     end
-    return out, { day = nD > 0 and sumD / nD or nil, week = nW > 0 and sumW / nW or nil, n = #out }
+    local function Median(t)
+        if #t == 0 then return nil end
+        table.sort(t)
+        local m = math.floor((#t + 1) / 2)
+        return (#t % 2 == 1) and t[m] or (t[m] + t[m + 1]) / 2
+    end
+    return out, { day = Median(chD), week = Median(chW), n = #out }
 end
 
 local function Pct(v)
@@ -259,6 +308,7 @@ function Auction.BuildMarketPage(parent)
             r:SetPoint("TOPLEFT", catScroll.child, "TOPLEFT", 0, -y)
             r:SetPoint("TOPRIGHT", catScroll.child, "TOPRIGHT", 0, -y)
             r.cls, r.sub = c.cls, nil
+            r.icon:ClearAllPoints(); r.icon:SetSize(22, 22); r.icon:SetPoint("LEFT", r, "LEFT", 2, 0)
             r.icon:Show(); r.icon:SetTexture(c.icon)
             r.text:ClearAllPoints()
             r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0); r.text:SetPoint("RIGHT", r, "RIGHT", -4, 0)
@@ -274,9 +324,13 @@ function Auction.BuildMarketPage(parent)
                     sr:SetPoint("TOPLEFT", catScroll.child, "TOPLEFT", 0, -y)
                     sr:SetPoint("TOPRIGHT", catScroll.child, "TOPRIGHT", 0, -y)
                     sr.cls, sr.sub = c.cls, s.sub
-                    sr.icon:Hide()
+                    sr.icon:ClearAllPoints()
+                    sr.icon:SetSize(18, 18)
+                    sr.icon:SetPoint("LEFT", sr, "LEFT", 16, 0)
+                    sr.icon:SetTexture(s.icon)
+                    sr.icon:Show()
                     sr.text:ClearAllPoints()
-                    sr.text:SetPoint("LEFT", sr, "LEFT", 30, 0); sr.text:SetPoint("RIGHT", sr, "RIGHT", -4, 0)
+                    sr.text:SetPoint("LEFT", sr.icon, "RIGHT", 6, 0); sr.text:SetPoint("RIGHT", sr, "RIGHT", -4, 0)
                     sr.text:SetText(string.format("%s |cff9a978c(%d)|r", s.name, s.count))
                     if selSub == s.sub then sr.sel:Show() else sr.sel:Hide() end
                     sr:Show()
