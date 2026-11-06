@@ -313,7 +313,17 @@ G.SlashCmdList = G.SlashCmdList or {}
 G.SlashCmdList["FREEWOODAUCTION"] = function(msg)
     msg = string.lower(tostring(msg or ""))
     local arg = string.match(msg, "^cut%s+(%d+%.?%d*)")
-    if msg == "probe" then
+    if msg == "log" or msg == "log clear" then
+        local db = G.FreewoodAuctionDB
+        if msg == "log clear" then
+            if db then db.log = {} end
+            FW:Print("AH-Protokoll geleert.")
+        else
+            local n = db and db.log and #db.log or 0
+            FW:Print(string.format("AH-Protokoll: %d Zeilen (steht nach /reload in SavedVariables, letzte 12):", n))
+            for i = math.max(1, n - 11), n do FW:Print(db.log[i]) end
+        end
+    elseif msg == "probe" then
         for _, l in ipairs(Auction.ProbeText()) do FW:Print(l) end
     elseif arg then
         if Auction.SetCutPercent(arg) then FW:Print(string.format("AH-Gebuehr: %s %%", arg)) else FW:Print("AH-Gebuehr: Wert von 0 bis 50 angeben.") end

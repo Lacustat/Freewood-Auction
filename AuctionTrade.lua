@@ -158,6 +158,16 @@ end
 -- melden Erfolg nur bei einem echten Bestaetigungs-Ereignis und zeigen sonst, was das Spiel gesagt hat.
 ------------------------------------------------------------------------
 
+-- Protokoll im Speicher (FreewoodAuctionDB.log, bleibt nach /reload erhalten, hoechstens 400 Zeilen)
+function Auction.Log(text)
+    local db = G.FreewoodAuctionDB
+    if not db then return end
+    db.log = db.log or {}
+    local stamp = (G.date and G.date("%H:%M:%S")) or "?"
+    db.log[#db.log + 1] = stamp .. "  " .. tostring(text)
+    while #db.log > 400 do table.remove(db.log, 1) end
+end
+
 local act
 local diag = CreateFrame("Frame")
 local function Describe(...)
@@ -170,6 +180,14 @@ local function Describe(...)
     return table.concat(t, ", ")
 end
 
+local LOG_EVENTS = { "AUCTION", "ERROR", "COMMODITY", "ITEM_LOCK", "BAG_UPDATE", "ADDON_ACTION", "CURSOR", "CHAT_MSG_SYSTEM", "ITEM_SEARCH", "OWNED" }
+local function Interesting(event)
+    for _, k in ipairs(LOG_EVENTS) do
+        if string.find(event, k, 1, true) then return true end
+    end
+    return false
+end
+
 local function EndAction(a)
     if act ~= a then return end
     act = nil
@@ -179,6 +197,7 @@ end
 diag:SetScript("OnEvent", function(_, event, ...)
     local a = act
     if not a then return end
+    if Interesting(event) then Auction.Log(string.format("Ereignis %s  %s", event, Describe(...))) end
     if a.ok[event] then
         Say(a.okText)
         EndAction(a)
@@ -193,12 +212,14 @@ end)
 
 -- name: Beschreibung, ok: { EVENT = true }, okText: Meldung bei Erfolg
 function Auction.Track(okEvents, okText, failText, info)
+    Auction.Log("Aktion gestartet: " .. tostring(okText) .. "  " .. tostring(info))
     local a = { ok = okEvents, okText = okText, fail = { AUCTION_HOUSE_POST_ERROR = true, UI_ERROR_MESSAGE = false } }
     act = a
     if diag.RegisterAllEvents then pcall(diag.RegisterAllEvents, diag) end
     if G.C_Timer and G.C_Timer.After then
         G.C_Timer.After(6, function()
             if act == a then
+                Auction.Log("KEINE BESTAETIGUNG nach 6 s")
                 Say(failText .. (info and (" (" .. info .. ")") or ""))
                 EndAction(a)
             end
@@ -359,12 +380,30 @@ function Auction.PostItem(id, qty, duration)
                 if not loc then Say(string.format(L.TRADE_API_MISSING, "ItemLocation")) return end
                 local valid = "?"
                 if loc and loc.IsValid then local okv, v = pcall(loc.IsValid, loc); valid = tostring(okv and v) end
+                Auction.Log("--- Einstellen ---")
+                Auction.Log(string.format("Item %s, Menge %d, Dauer %d, Stueckpreis %d, Massenware %s", tostring(id), qty, duration, unit, tostring(res.commodity)))
+                for _, line in ipairs(Auction.ProbeText and Auction.ProbeText() or {}) do Auction.Log(line) end
+                if loc then
+                    local c = G.C_Item
+                    local okg, gid = pcall(function() return c.GetItemID(loc) end)
+                    local okc, cnt = pcall(function() return c.GetStackCount(loc) end)
+                    local okl, locked = pcall(function() return c.IsLocked(loc) end)
+                    Auction.Log(string.format("Ort: Item-ID %s, Stapel %s, gesperrt %s", tostring(okg and gid), tostring(okc and cnt), tostring(okl and locked)))
+                    if ah.GetItemCommodityStatus then
+                        local oks, st = pcall(ah.GetItemCommodityStatus, loc)
+                        Auction.Log("GetItemCommodityStatus: " .. tostring(oks and st))
+                    end
+                else
+                    Auction.Log("Ort fehlt (ItemLocation nicht verfuegbar)")
+                end
                 local info = string.format("%s, Tasche %d/%d, gueltig %s, Dauer %d, Menge %d, Stueckpreis %d", res.commodity and "Massenware" or "Einzelitem",
                     bag.bag, bag.slot, valid, duration, qty, unit)
                 Auction.Track({ AUCTION_HOUSE_AUCTION_CREATED = true }, string.format(L.POST_DONE, qty, ItemName(id)), L.POST_NO_ANSWER, info)
                 local ok, e2
-                if res.commodity then ok, e2 = pcall(ah.PostCommodity, loc, duration, qty, unit)
-                else ok, e2 = pcall(ah.PostItem, loc, duration, qty, nil, unit * qty) end
+                local r1, r2
+                if res.commodity then ok, e2, r1, r2 = pcall(ah.PostCommodity, loc, duration, qty, unit)
+                else ok, e2, r1, r2 = pcall(ah.PostItem, loc, duration, qty, nil, unit * qty) end
+                Auction.Log(string.format("Aufruf zurueck: ok=%s, Rueckgabe=%s, %s, %s", tostring(ok), tostring(e2), tostring(r1), tostring(r2)))
                 if not ok then Say(string.format(L.AUC_SCAN_FAILED, tostring(e2))) end
             end)
     end)
