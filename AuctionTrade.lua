@@ -170,14 +170,39 @@ end
 
 local act
 local diag = CreateFrame("Frame")
+local function One(v)
+    if Secret(v) then return "<geheim>" end
+    if type(v) ~= "table" then return tostring(v) end
+    if v.GetBagAndSlot then
+        local ok, b, s = pcall(v.GetBagAndSlot, v)
+        if ok then return string.format("Ort(%s/%s)", tostring(b), tostring(s)) end
+    end
+    local keys = {}
+    for k, val in pairs(v) do
+        if type(val) ~= "table" and type(val) ~= "function" then keys[#keys + 1] = tostring(k) .. "=" .. (Secret(val) and "<geheim>" or tostring(val)) end
+    end
+    table.sort(keys)
+    return "{" .. table.concat(keys, ",", 1, math.min(#keys, 14)) .. "}"
+end
 local function Describe(...)
     local t = {}
-    for i = 1, select("#", ...) do
-        local v = select(i, ...)
-        if type(v) == "table" then v = "<table>" elseif Secret(v) then v = "<geheim>" end
-        t[#t + 1] = tostring(v)
-    end
+    for i = 1, select("#", ...) do t[#t + 1] = One((select(i, ...))) end
     return table.concat(t, ", ")
+end
+Auction.Describe = Describe
+
+-- Aufrufe der AH-Funktionen von JEDER Quelle mitschreiben (auch vom Blizzard-Fenster): so sehen wir, wie das Spiel selbst einstellt
+do
+    local ah = G.C_AuctionHouse
+    if type(ah) == "table" and G.hooksecurefunc then
+        for _, name in ipairs({ "PostCommodity", "PostItem", "PlaceBid", "StartCommoditiesPurchase", "ConfirmCommoditiesPurchase", "CancelAuction", "QueryOwnedAuctions" }) do
+            if type(ah[name]) == "function" then
+                pcall(G.hooksecurefunc, ah, name, function(...)
+                    if Auction.Log then Auction.Log("AUFRUF " .. name .. "(" .. Describe(...) .. ")") end
+                end)
+            end
+        end
+    end
 end
 
 local LOG_EVENTS = { "AUCTION", "ERROR", "COMMODITY", "ITEM_LOCK", "BAG_UPDATE", "ADDON_ACTION", "CURSOR", "CHAT_MSG_SYSTEM", "ITEM_SEARCH", "OWNED" }
@@ -385,6 +410,16 @@ function Auction.PostItem(id, qty, duration)
                 if loc and loc.IsValid then local okv, v = pcall(loc.IsValid, loc); valid = tostring(okv and v) end
                 Auction.Log("--- Einstellen ---")
                 Auction.Log(string.format("Item %s, Menge %d, Dauer %d, Stueckpreis %d, Massenware %s", tostring(id), qty, duration, unit, tostring(res.commodity)))
+                do
+                    local fn = (G.C_Item and G.C_Item.GetItemInfo) or G.GetItemInfo
+                    local oki, iname, _, iq, _, _, _, _, istack, _, _, isell, _, _, ibind = pcall(fn, id)
+                    Auction.Log(string.format("Itemdaten: %s, Qualitaet %s, max. Stapel %s, Verkaufspreis %s, Bindungsart %s", tostring(iname), tostring(iq), tostring(istack), tostring(isell), tostring(ibind)))
+                    local okb, binfo = pcall(G.C_Container.GetContainerItemInfo, bag.bag, bag.slot)
+                    Auction.Log("Taschenplatz: " .. (okb and One(binfo) or "?"))
+                    Auction.Log(string.format("Geld %s, eigene Auktionen %s, Dauer-Auswahl %s", tostring(G.GetMoney and G.GetMoney()), tostring(ah.GetNumOwnedAuctions and select(2, pcall(ah.GetNumOwnedAuctions))), tostring(Auction.db and Auction.db.settings and Auction.db.settings.postDuration)))
+                    Auction.Log("Beste Angebote: " .. (res.listings[1] and (One(res.listings[1])) or "keine") .. " | " .. (res.listings[2] and (One(res.listings[2])) or "-"))
+                    Auction.Log("Einzelauktion: Menge im Angebot ist Teil von " .. tostring(bag.count) .. " in den Taschen")
+                end
                 for _, line in ipairs(Auction.ProbeText and Auction.ProbeText() or {}) do Auction.Log(line) end
                 if loc then
                     local c = G.C_Item
