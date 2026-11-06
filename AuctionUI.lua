@@ -217,7 +217,7 @@ local function Build(content)
     local function SetPage(p)
         page = p
         for _, w in ipairs(scanGroup) do if p == "scan" then w:Show() else w:Hide() end end
-        for key, builder in pairs({ deals = "BuildDealsPage", post = "BuildPostPage", mine = "BuildMinePage", market = "BuildMarketPage" }) do
+        for key, builder in pairs({ deals = "BuildDealsPage", post = "BuildPostPage", mine = "BuildMinePage", market = "BuildMarketPage", me = "BuildMePage" }) do
             if p == key and not f.pages[key] and Auction[builder] then
                 local okd, pg = pcall(Auction[builder], f)
                 if okd and pg then
@@ -240,7 +240,7 @@ local function Build(content)
     end
     local prevBtn
     for _, def in ipairs({ { "settings", L.AUC_PAGE_SETTINGS, 100 }, { "mine", L.AUC_PAGE_MINE, 110 }, { "post", L.AUC_PAGE_POST, 84 },
-        { "deals", L.AUC_PAGE_DEALS, 100 }, { "market", L.AUC_PAGE_MARKET, 84 }, { "scan", L.AUC_PAGE_SCAN, 70 } }) do
+        { "deals", L.AUC_PAGE_DEALS, 100 }, { "market", L.AUC_PAGE_MARKET, 84 }, { "me", L.AUC_PAGE_ME, 90 }, { "scan", L.AUC_PAGE_SCAN, 70 } }) do
         local key = def[1]
         local b = UI.CreateButton(f, def[2], def[3], 24, function() SetPage(key) end, key == "scan" and "primary" or "default")
         if prevBtn then b:SetPoint("RIGHT", prevBtn, "LEFT", -6, 0) else b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -12) end
