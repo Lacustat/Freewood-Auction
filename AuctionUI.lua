@@ -49,22 +49,27 @@ local function Build(content)
     status:SetPoint("RIGHT", f, "RIGHT", -16, 0)
     status:SetWordWrap(false)
 
-    local divider2 = UI.CreateDivider(f)
-    divider2:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -178)
-    divider2:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -178)
-    local optTitle = UI.CreateLabel(f, L.AUC_OPT_HEADER, { font = "heading", size = 14, color = "goldLight" })
-    optTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -190)
+    -- Unterreiter: "Scan" und "Einstellungen". Die Einstellungen liegen in einem eigenen Rahmen, der je nach Seite
+    -- passend verschoben wird (die Positionen darin sind unveraendert gegenueber dem frueheren Einzelreiter).
+    local settings = CreateFrame("Frame", nil, f)
+    settings:SetAllPoints(f)
+    local SET_SHIFT = 124
+    local divider2 = UI.CreateDivider(settings)
+    divider2:SetPoint("TOPLEFT", settings, "TOPLEFT", 16, -178)
+    divider2:SetPoint("TOPRIGHT", settings, "TOPRIGHT", -16, -178)
+    local optTitle = UI.CreateLabel(settings, L.AUC_OPT_HEADER, { font = "heading", size = 14, color = "goldLight" })
+    optTitle:SetPoint("TOPLEFT", settings, "TOPLEFT", 16, -190)
 
     -- Optionen in zwei Spalten (links Einstellungen, rechts Qualitaeten); die Breite folgt dem Fenster
     local COL_TOP = 216
-    local colL = CreateFrame("Frame", nil, f)
-    colL:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -COL_TOP)
+    local colL = CreateFrame("Frame", nil, settings)
+    colL:SetPoint("TOPLEFT", settings, "TOPLEFT", 16, -COL_TOP)
     colL:SetSize(300, 10)
-    local colR = CreateFrame("Frame", nil, f)
-    colR:SetPoint("TOPLEFT", f, "TOPLEFT", 346, -COL_TOP)
+    local colR = CreateFrame("Frame", nil, settings)
+    colR:SetPoint("TOPLEFT", settings, "TOPLEFT", 346, -COL_TOP)
     colR:SetSize(300, 10)
-    local bottom = CreateFrame("Frame", nil, f)
-    bottom:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -420)
+    local bottom = CreateFrame("Frame", nil, settings)
+    bottom:SetPoint("TOPLEFT", settings, "TOPLEFT", 16, -420)
     bottom:SetSize(600, 10)
     local sL = UI.CreateStack(colL, { gap = 6 })
     local sR = UI.CreateStack(colR, { gap = 6 })
@@ -72,7 +77,7 @@ local function Build(content)
     local hL, hR = 0, 0
     local function PlaceBottom()
         bottom:ClearAllPoints()
-        bottom:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -(COL_TOP + math.max(hL, hR) + 20))
+        bottom:SetPoint("TOPLEFT", settings, "TOPLEFT", 16, -(COL_TOP + math.max(hL, hR) + 20))
     end
     sL.onHeight = function(h) hL = h; colL:SetHeight(h); PlaceBottom() end
     sR.onHeight = function(h) hR = h; colR:SetHeight(h); PlaceBottom() end
@@ -120,6 +125,28 @@ local function Build(content)
     })
     sL:Add(keepDD, { height = 24, gap = 6 })
 
+    -- Handwerksgewinn
+    local craftLabel = UI.CreateLabel(colL, L.AUC_OPT_CRAFT, { font = "heading", size = 13, color = "goldLight" })
+    sL:Add(craftLabel, { fit = true, gap = 20 })
+    local cutLabel = UI.CreateLabel(colL, L.AUC_OPT_CUT, { size = 12 })
+    sL:Add(cutLabel, { fit = true, gap = 6 })
+    local cutDD = UI.CreateDropdown(colL, 200, 24, {
+        getOptions = function()
+            return { { value = 5, text = L.AUC_CUT_5 }, { value = 15, text = L.AUC_CUT_15 } }
+        end,
+        textOf = function(v) return string.format("%s %%", tostring(v)) end,
+        onChange = function(v) if Auction.SetCutPercent then Auction.SetCutPercent(v) end end,
+    })
+    sL:Add(cutDD, { height = 24, gap = 6 })
+    local craftAuto = UI.CreateCheckbox(colL, L.AUC_OPT_CRAFT_AUTO,
+        function() return Auction.db.settings.craftAuto ~= false end,
+        function(on) Auction.db.settings.craftAuto = on and true or false end)
+    sL:Add(craftAuto, { fit = true, gap = 10 })
+    local craftFollow = UI.CreateCheckbox(colL, L.AUC_OPT_CRAFT_FOLLOW,
+        function() return Auction.db.settings.craftFollow ~= false end,
+        function(on) Auction.db.settings.craftFollow = on and true or false end)
+    sL:Add(craftFollow, { fit = true, gap = 4 })
+
     -- Qualitaeten (rechte Spalte)
     local qualLabel = UI.CreateLabel(colR, L.AUC_OPT_QUAL, { size = 12 })
     sR:Add(qualLabel, { fit = true, gap = 0 })
@@ -163,6 +190,29 @@ local function Build(content)
     end, "default")
     sB:Add(deleteButton, { height = 28, gap = 14 })
 
+    -- Seitenwahl (oben rechts neben der Ueberschrift)
+    local scanGroup = { realm, last, hist, scanButton, status }
+    local page = "scan"
+    local pageButtons = {}
+    local function SetPage(p)
+        page = p
+        for _, w in ipairs(scanGroup) do if p == "scan" then w:Show() else w:Hide() end end
+        settings:ClearAllPoints()
+        if p == "scan" then
+            settings:Hide()
+        else
+            settings:SetPoint("TOPLEFT", f, "TOPLEFT", 0, SET_SHIFT)
+            settings:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+            settings:Show()
+        end
+        for key, b in pairs(pageButtons) do b:SetStyle(key == p and "primary" or "default") end
+    end
+    pageButtons.settings = UI.CreateButton(f, L.AUC_PAGE_SETTINGS, 120, 24, function() SetPage("settings") end, "default")
+    pageButtons.settings:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -12)
+    pageButtons.scan = UI.CreateButton(f, L.AUC_PAGE_SCAN, 100, 24, function() SetPage("scan") end, "primary")
+    pageButtons.scan:SetPoint("RIGHT", pageButtons.settings, "LEFT", -6, 0)
+    f.SetPage = SetPage
+
     local function LayoutCols()
         local inner = math.max(400, (f:GetWidth() or 0) - 32)
         local lw = math.floor(inner * 0.5)
@@ -170,7 +220,7 @@ local function Build(content)
         colL:SetWidth(lw)
         colR:SetWidth(rw)
         colR:ClearAllPoints()
-        colR:SetPoint("TOPLEFT", f, "TOPLEFT", 16 + lw + 30, -COL_TOP)
+        colR:SetPoint("TOPLEFT", settings, "TOPLEFT", 16 + lw + 30, -COL_TOP)
         bottom:SetWidth(inner)
         sL:Layout()
         sR:Layout()
@@ -178,6 +228,7 @@ local function Build(content)
     end
     f:SetScript("OnSizeChanged", function() LayoutCols() end)
     LayoutCols()
+    SetPage("scan")
 
     function f.Refresh()
         local s = Auction.Stats()

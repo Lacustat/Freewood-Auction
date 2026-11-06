@@ -80,6 +80,14 @@ FW:AddLocale("enUS", {
     CRAFT_UNKNOWN_MATS = "Some materials have no known price.",
     CRAFT_AUTO_ON = "The crafting profit window opens with the profession window.",
     CRAFT_AUTO_OFF = "The crafting profit window no longer opens by itself (/fwcraft).",
+    AUC_PAGE_SCAN = "Scan",
+    AUC_PAGE_SETTINGS = "Settings",
+    AUC_OPT_CRAFT = "Crafting profit",
+    AUC_OPT_CUT = "Auction house fee:",
+    AUC_CUT_5 = "5 % (faction auction house)",
+    AUC_CUT_15 = "15 % (neutral auction house)",
+    AUC_OPT_CRAFT_AUTO = "Open with the profession window",
+    AUC_OPT_CRAFT_FOLLOW = "Attach to the profession window",
 })
 
 FW:AddLocale("deDE", {
@@ -156,4 +164,12 @@ FW:AddLocale("deDE", {
     CRAFT_UNKNOWN_MATS = "Für manche Materialien ist kein Preis bekannt.",
     CRAFT_AUTO_ON = "Das Handwerksgewinn-Fenster öffnet sich mit dem Berufefenster.",
     CRAFT_AUTO_OFF = "Das Handwerksgewinn-Fenster öffnet sich nicht mehr von selbst (/fwcraft).",
+    AUC_PAGE_SCAN = "Scan",
+    AUC_PAGE_SETTINGS = "Einstellungen",
+    AUC_OPT_CRAFT = "Handwerksgewinn",
+    AUC_OPT_CUT = "Auktionshaus-Gebühr:",
+    AUC_CUT_5 = "5 % (Fraktions-Auktionshaus)",
+    AUC_CUT_15 = "15 % (neutrales Auktionshaus)",
+    AUC_OPT_CRAFT_AUTO = "Mit dem Berufefenster öffnen",
+    AUC_OPT_CRAFT_FOLLOW = "Am Berufefenster anheften",
 })

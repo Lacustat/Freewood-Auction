@@ -12,7 +12,7 @@
 Scannt das Auktionshaus und merkt sich Preise (Minimum, Durchschnitt) mit einem kurzen Verlauf. Die Werte fließen in den Codex und in die Kaufvorschläge des Levelplans ein.
 
 ### Funktionen
-- Scan per Knopf im Reiter „Auktion“; die Qualitäten sind wählbar (Standard ohne Grau).
+- Reiter „Auktion“ mit den Unterreitern „Scan“ und „Einstellungen“ (alle Einstellungen, auch zum Handwerksgewinn, liegen dort); Scan per Knopf; die Qualitäten sind wählbar (Standard ohne Grau).
 - Preise mit 14-Tage-Verlauf und Tooltip-Zeilen.
 - Handwerksgewinn (ab 0.3.0): Fenster neben dem Berufefenster mit Gewinn „selbst gefarmt“ (Farmzeit kostenlos, Händlerware zum Händlerpreis) und „alles im AH“ (niedrigster Preis), Erlös nach AH-Gebühr oder Händlerverkauf, Vergleich mit dem Verkauf des Rohmaterials. Spalte „Gewinn“ auch in den Gilden-Rezepten (Freewood-Guild ab 0.3.3).
 - Nur lokal: nichts wird geteilt.
@@ -45,7 +45,7 @@ GPL-3.0, siehe `LICENSE`.
 Scans the auction house and remembers prices (minimum, average) with a short history. The values feed the Codex and the buying suggestions of the level plan.
 
 ### Features
-- Scan by button in the “Auktion” tab; the qualities are selectable (grey excluded by default).
+- “Auktion” tab with the sub-tabs “Scan” and “Einstellungen” (all settings, including crafting profit, live there); scan by button; the qualities are selectable (grey excluded by default).
 - Prices with a 14-day history and tooltip lines.
 - Crafting profit (since 0.3.0): window beside the profession window with profit “self-farmed” (farming time is free, vendor goods at vendor price) and “all from AH” (lowest price), revenue after AH fee or vendor sale, comparison with selling the raw materials. A profit column also appears in the guild recipes (Freewood-Guild 0.3.3+).
 - Local only: nothing is shared.
