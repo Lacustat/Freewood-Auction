@@ -474,12 +474,12 @@ function Auction.PostItem(id, qty, duration)
     if not (root and root.SetPostItem) then Say(string.format(L.TRADE_API_MISSING, "AuctionHouseFrame")) return end
     Auction.LiveQuery(id, function(res, err)
         if not res then Say(L.TRADE_TIMEOUT) return end
-        local unit = res.listings[1] and res.listings[1].unit
-        if not unit then
+        local unit = res.listings[1] and Num(res.listings[1].unit)
+        if not unit or unit <= 0 then
             local l = Auction.Latest(id)
-            unit = l and l.min
+            unit = l and Num(l.min)
         end
-        if not unit then Say(L.POST_NO_PRICE) return end
+        if not unit or unit <= 0 then Say(L.POST_NO_PRICE) return end
         local step = tonumber(Auction.db and Auction.db.settings and Auction.db.settings.postRound) or 1
         if step > 1 then unit = math.max(step, math.floor(unit / step) * step) end
         local ah = AH()
