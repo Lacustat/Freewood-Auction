@@ -21,7 +21,7 @@ FW:AddLocale("enUS", {
     AUC_SCAN_WAIT = "Waiting for the auction house data ...",
     AUC_SCAN_DONE = "Scan finished: %d items, %d listings.",
     AUC_SCAN_CLOSED = "Open the auction house first.",
-    AUC_SCAN_THROTTLE = "The next scan is possible in %s (the game allows one every 15 minutes).",
+    AUC_SCAN_THROTTLE = "The next scan is possible in %s.",
     AUC_SCAN_BUSY = "A scan is already running.",
     AUC_SCAN_FAILED = "The scan failed: %s",
     AUC_SCAN_TIMEOUT = "No data arrived from the auction house. Try again later.",
@@ -108,6 +108,9 @@ FW:AddLocale("enUS", {
     DEAL_INFO = "%d bargains  |  data from the last scan (%s)",
     DEAL_UNKNOWN = "%d items still loading",
     DEAL_AGE = "Price from a scan %d days ago; the offer may be gone.",
+    AUC_OPT_WAIT = "Wait time between scans:",
+    AUC_WAIT_0 = "None",
+    AUC_WAIT_MIN = "%d min",
 })
 
 FW:AddLocale("deDE", {
@@ -125,7 +128,7 @@ FW:AddLocale("deDE", {
     AUC_SCAN_WAIT = "Warte auf die Daten des Auktionshauses ...",
     AUC_SCAN_DONE = "Scan fertig: %d Items, %d Angebote.",
     AUC_SCAN_CLOSED = "Öffne zuerst das Auktionshaus.",
-    AUC_SCAN_THROTTLE = "Der nächste Scan ist in %s möglich (das Spiel erlaubt alle 15 Minuten einen).",
+    AUC_SCAN_THROTTLE = "Der nächste Scan ist in %s möglich.",
     AUC_SCAN_BUSY = "Es läuft schon ein Scan.",
     AUC_SCAN_FAILED = "Der Scan ist fehlgeschlagen: %s",
     AUC_SCAN_TIMEOUT = "Das Auktionshaus hat keine Daten geliefert. Versuche es später erneut.",
@@ -212,4 +215,7 @@ FW:AddLocale("deDE", {
     DEAL_INFO = "%d Schnäppchen  |  Daten vom letzten Scan (%s)",
     DEAL_UNKNOWN = "%d Items laden noch",
     DEAL_AGE = "Preis aus einem Scan vor %d Tagen; das Angebot kann weg sein.",
+    AUC_OPT_WAIT = "Wartezeit zwischen Scans:",
+    AUC_WAIT_0 = "Keine",
+    AUC_WAIT_MIN = "%d Min.",
 })

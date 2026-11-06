@@ -125,6 +125,18 @@ local function Build(content)
     })
     sL:Add(keepDD, { height = 24, gap = 6 })
 
+    local waitLabel = UI.CreateLabel(colL, L.AUC_OPT_WAIT, { size = 12 })
+    sL:Add(waitLabel, { fit = true, gap = 16 })
+    local waitDD = UI.CreateDropdown(colL, 200, 24, {
+        getOptions = function()
+            return { { value = 0, text = L.AUC_WAIT_0 }, { value = 60, text = string.format(L.AUC_WAIT_MIN, 1) },
+                { value = 300, text = string.format(L.AUC_WAIT_MIN, 5) }, { value = 900, text = string.format(L.AUC_WAIT_MIN, 15) } }
+        end,
+        textOf = function(v) v = tonumber(v) or 0; return v == 0 and L.AUC_WAIT_0 or string.format(L.AUC_WAIT_MIN, math.floor(v / 60)) end,
+        onChange = function(v) Auction.db.settings.scanWait = v end,
+    })
+    sL:Add(waitDD, { height = 24, gap = 6 })
+
     -- Handwerksgewinn
     local craftLabel = UI.CreateLabel(colL, L.AUC_OPT_CRAFT, { font = "heading", size = 13, color = "goldLight" })
     sL:Add(craftLabel, { fit = true, gap = 20 })
@@ -272,6 +284,7 @@ local function Build(content)
         modeDD:SetValue(Auction.db.settings.mode)
         keepDD:SetValue(Auction.KeepDays())
         cutDD:SetValue(Auction.CutPercent())
+        waitDD:SetValue(tonumber(Auction.db.settings.scanWait) or 0)
         feeBox:Refresh()
         autoBox:Refresh()
         tipBox:Refresh()

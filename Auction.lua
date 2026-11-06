@@ -1,7 +1,7 @@
 -- Freewood-Auction: Auktionshaus scannen und Preise mit kurzem Verlauf merken.
 --
 -- Daten (eigene Datei FreewoodAuctionDB, nur lokal, wird nie geteilt):
---   FreewoodAuctionDB.lastRequest = Zeitpunkt des letzten Scan-Aufrufs (das Spiel erlaubt alle 15 Minuten einen)
+--   FreewoodAuctionDB.lastRequest = Zeitpunkt des letzten Scan-Aufrufs (Sperre ist einstellbar, Standard keine)
 --   FreewoodAuctionDB.realms[<Realm-Fraktion>] = {
 --       items = { [itemID] = { tag, min, avg, menge,  tag, min, avg, menge, ... } },   -- ein Block je Tag, aeltester zuerst
 --       names = { [itemID] = Name },
@@ -20,7 +20,7 @@ end
 
 local L = FW.L
 
-local THROTTLE = 900        -- Sekunden zwischen zwei Scans (Vorgabe des Spiels)
+local THROTTLE = 900        -- frueher feste Sperre; gilt auf OctoWoW/Forever nicht. Jetzt Einstellung scanWait (Standard 0 = keine Sperre)
 local CHUNK = 300           -- Angebote je Bild beim Auslesen
 local WAIT_TIMEOUT = 25     -- Sekunden bis zum Abbruch, wenn keine Daten kommen
 local OUTLIER_LOW, OUTLIER_HIGH = 0.25, 3   -- Angebote ausserhalb [Median/4, Median*3] zaehlen nicht zum Durchschnitt
@@ -255,7 +255,9 @@ end
 -- Sekunden bis zum naechsten erlaubten Scan (0 = jetzt)
 function Auction.Cooldown()
     local last = DB().lastRequest or 0
-    local left = last + THROTTLE - (time and time() or 0)
+    local wait = tonumber(Auction.db and Auction.db.settings and Auction.db.settings.scanWait) or 0
+    if wait <= 0 then return 0 end
+    local left = last + wait - (time and time() or 0)
     return left > 0 and left or 0
 end
 
