@@ -361,6 +361,9 @@ function Auction.PostItem(id, qty, duration)
             unit = l and l.min
         end
         if not unit then Say(L.POST_NO_PRICE) return end
+        -- Probe: manche Clients lehnen Preise ab, die nicht auf eine Stufe (z.B. ganze Silberstuecke) fallen
+        local step = tonumber(Auction.db and Auction.db.settings and Auction.db.settings.postRound) or 1
+        if step > 1 then unit = math.max(step, math.floor(unit / step) * step) end
         local ah = AH()
         local loc
         if G.ItemLocation and G.ItemLocation.CreateFromBagAndSlot then loc = G.ItemLocation:CreateFromBagAndSlot(bag.bag, bag.slot) end

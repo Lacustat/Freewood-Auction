@@ -323,6 +323,10 @@ G.SlashCmdList["FREEWOODAUCTION"] = function(msg)
             FW:Print(string.format("AH-Protokoll: %d Zeilen (steht nach /reload in SavedVariables, letzte 12):", n))
             for i = math.max(1, n - 11), n do FW:Print(db.log[i]) end
         end
+    elseif string.match(msg, "^round%s+%d+$") then
+        local n = tonumber(string.match(msg, "%d+"))
+        if Auction.db and Auction.db.settings then Auction.db.settings.postRound = n end
+        FW:Print(n > 1 and string.format("Einstell-Preis wird auf %d Kupfer abgerundet (Test).", n) or "Einstell-Preis wird nicht gerundet.")
     elseif msg == "probe" then
         for _, l in ipairs(Auction.ProbeText()) do FW:Print(l) end
     elseif arg then
