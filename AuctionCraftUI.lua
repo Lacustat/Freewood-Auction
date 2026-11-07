@@ -187,14 +187,40 @@ local function Mark()
     dirty, dirtyAt = true, (G.GetTime and G.GetTime() or 0)
 end
 
+-- Standardabstand rechts vom Berufefenster: die Beruf-Reiter des Fensters ragen etwa 80 Pixel heraus
+local FOLLOW_DX, FOLLOW_DY = 84, 0
+
 local function Anchor()
     win:ClearAllPoints()
     local pf = G.ProfessionsFrame
+    local pos = Setting("craftPos", nil)
     if Setting("craftFollow", true) and pf and pf.IsShown and pf:IsShown() then
-        win:SetPoint("TOPLEFT", pf, "TOPRIGHT", 4, 0)
+        local dx = (type(pos) == "table" and tonumber(pos.fdx)) or FOLLOW_DX
+        local dy = (type(pos) == "table" and tonumber(pos.fdy)) or FOLLOW_DY
+        win:SetPoint("TOPLEFT", pf, "TOPRIGHT", dx, dy)
+    elseif type(pos) == "table" and tonumber(pos.x) and tonumber(pos.y) then
+        win:SetPoint("BOTTOMLEFT", G.UIParent, "BOTTOMLEFT", pos.x, pos.y)
     else
         win:SetPoint("CENTER", G.UIParent, "CENTER", 300, 0)
     end
+end
+
+-- Position merken: neben dem Berufefenster als Abstand dazu, sonst absolut
+local function SavePos(self)
+    local pos = Setting("craftPos", nil)
+    pos = type(pos) == "table" and pos or {}
+    local pf = G.ProfessionsFrame
+    if Setting("craftFollow", true) and pf and pf.IsShown and pf:IsShown() and pf.GetRight and pf.GetTop then
+        local l, t, r, pt = self:GetLeft(), self:GetTop(), pf:GetRight(), pf:GetTop()
+        if l and t and r and pt then
+            pos.fdx, pos.fdy = math.floor(l - r + 0.5), math.floor(t - pt + 0.5)
+        end
+    else
+        local x, y = self:GetLeft(), self:GetBottom()
+        if x and y then pos.x, pos.y = math.floor(x + 0.5), math.floor(y + 0.5) end
+    end
+    Set("craftPos", pos)
+    Anchor()
 end
 
 local function Build()
@@ -207,7 +233,7 @@ local function Build()
     win:EnableMouse(true)
     win:RegisterForDrag("LeftButton")
     win:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); SavePos(self) end)
     win:Hide()
     win.title = UI.CreateLabel(win, L.CRAFT_TITLE, { size = 14, color = "gold" })
     win.title:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -10)
@@ -305,6 +331,12 @@ SlashCmdList["FREEWOODCRAFT"] = function(msg)
     if FW.craftSlashHandler and FW.craftSlashHandler(msg) then return end
     if string.lower(msg) == "probe" then
         for _, l in ipairs(Auction.ProbeRecipe()) do FW:Print(l) end
+        return
+    end
+    if string.lower(msg) == "reset" then
+        Set("craftPos", nil)
+        if win then Anchor() end
+        FW:Print(FW.L.CRAFT_POS_RESET)
         return
     end
     if string.lower(msg) == "auto" then

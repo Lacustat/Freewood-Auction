@@ -1,6 +1,6 @@
 # Freewood-Auction
 
-**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.9.1 · Interface 16001 (World of Warcraft: Forever).
+**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.9.2 · Interface 16001 (World of Warcraft: Forever).
 
 ## Inhalt · Contents
 - [Deutsch](#deutsch)
@@ -29,7 +29,7 @@ Scannt das Auktionshaus und merkt sich Preise (Minimum, Durchschnitt) mit einem 
 - `/fwauction`: Reiter öffnen
 - `/fwauction cut <Prozent>`: AH-Gebühr (Standard 5, neutrales AH 15)
 - `/fwauction probe`: prüft, welche Auktionshaus-Funktionen der Client bietet (nichts wird gekauft)
-- `/fwcraft`: Handwerksgewinn-Fenster; `/fwcraft auto`: automatisch mit dem Berufefenster öffnen ein/aus; `/fwcraft preis <Item-Link> <Kupfer>`: Händler-Einkaufspreis von Hand setzen
+- `/fwcraft`: Handwerksgewinn-Fenster; `/fwcraft auto`: automatisch mit dem Berufefenster öffnen ein/aus; `/fwcraft preis <Item-Link> <Kupfer>`: Händler-Einkaufspreis von Hand setzen; `/fwcraft reset`: Position zurücksetzen (das Fenster merkt sich seine Lage, ab 0.9.2)
 
 ### Installation
 Den Ordner `Freewood-Auction` nach `World of Warcraft\_forever_\Interface\AddOns\` kopieren. Neue Dateien lädt das Spiel erst nach einem kompletten Neustart; ein `/reload` genügt nur, wenn sich bestehende Dateien geändert haben. Fehler sichtbar machen: `/console scriptErrors 1`, danach `/reload`.
@@ -65,7 +65,7 @@ Scans the auction house and remembers prices (minimum, average) with a short his
 - `/fwauction`: Reiter öffnen
 - `/fwauction cut <Prozent>`: AH-Gebühr (Standard 5, neutrales AH 15)
 - `/fwauction probe`: prüft, welche Auktionshaus-Funktionen der Client bietet (nichts wird gekauft)
-- `/fwcraft`: Handwerksgewinn-Fenster; `/fwcraft auto`: automatisch mit dem Berufefenster öffnen ein/aus; `/fwcraft preis <Item-Link> <Kupfer>`: Händler-Einkaufspreis von Hand setzen
+- `/fwcraft`: Handwerksgewinn-Fenster; `/fwcraft auto`: automatisch mit dem Berufefenster öffnen ein/aus; `/fwcraft preis <Item-Link> <Kupfer>`: Händler-Einkaufspreis von Hand setzen; `/fwcraft reset`: resets the position (the window remembers its position since 0.9.2)
 
 ### Installation
 Copy the folder `Freewood-Auction` to `World of Warcraft\_forever_\Interface\AddOns\`. New files only load after a full game restart; a `/reload` is enough only when existing files changed. To see errors: `/console scriptErrors 1`, then `/reload`.
