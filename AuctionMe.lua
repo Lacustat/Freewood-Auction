@@ -133,21 +133,35 @@ local SLOTS = {
     INVTYPE_RANGED = { { 18 } }, INVTYPE_RANGEDRIGHT = { { 18 } }, INVTYPE_THROWN = { { 18 } }, INVTYPE_RELIC = { { 18 } },
 }
 
+-- Gelesene Werte bleiben fuer die Sitzung erhalten: das Spiel gibt Itemdaten zwischendurch wieder frei oder liefert
+-- sie noch leer. Ohne Merken wechselte die Trefferzahl bei jeder Suche (leere Werte zaehlten als 0).
+local infoCache, statsCache = {}, {}
+
 local function ItemInfoFull(id)
+    local c = infoCache[id]
+    if c then return c end
     local fn = (G.C_Item and G.C_Item.GetItemInfo) or G.GetItemInfo
     if not fn then return nil end
     local ok, name, link, quality, ilvl, minLevel, _, _, _, equipLoc = pcall(fn, id)
-    if ok and Str(name) then return { name = name, link = Str(link), quality = Num(quality), ilvl = Num(ilvl), minLevel = Num(minLevel) or 0, equipLoc = Str(equipLoc) } end
+    if ok and Str(name) then
+        c = { name = name, link = Str(link), quality = Num(quality), ilvl = Num(ilvl), minLevel = Num(minLevel) or 0, equipLoc = Str(equipLoc) }
+        infoCache[id] = c
+        return c
+    end
     if G.C_Item and G.C_Item.RequestLoadItemDataByID then pcall(G.C_Item.RequestLoadItemDataByID, id) end
     return nil
 end
 
+-- Werte eines Items; nil, wenn (noch) keine gelesen werden koennen (leere Tabelle = noch nicht geladen)
 local function ItemStats(link)
     if not link then return nil end
+    local c = statsCache[link]
+    if c then return c end
     local fn = (G.C_Item and G.C_Item.GetItemStats) or G.GetItemStats
     if not fn then return nil end
     local ok, t = pcall(fn, link)
-    if not ok or type(t) ~= "table" then return nil end
+    if not ok or type(t) ~= "table" or next(t) == nil then return nil end
+    statsCache[link] = t
     return t
 end
 
@@ -175,9 +189,13 @@ local function EquippedScore(slotInfo, w, cache)
         if v == nil then
             v = 0
             local link = G.GetInventoryItemLink and G.GetInventoryItemLink("player", sl)
-            if link and not Secret(link) then v = Score(ItemStats(link), w) or 0 end
+            if link and not Secret(link) then
+                v = Score(ItemStats(link), w)
+                if v == nil then cache[sl] = false; return nil end -- getragenes Item noch nicht lesbar: nicht raten
+            end
             cache[sl] = v
         end
+        if v == false then return nil end
         vals[#vals + 1] = v
     end
     if mode == "min" then return math.min(unpack(vals)) end
@@ -206,6 +224,8 @@ function Auction.MeSearchGear()
     local eqCache = {}
     local maxArmor = MaxArmor(me.token, me.level)
     local anyWeapon = next(m.weapons) ~= nil
+    m.armor = m.armor or {}
+    local anyArmor = next(m.armor) ~= nil
     local lo, hi = me.level - (m.range or 5), me.level + (m.range or 5)
     for id in pairs(Auction.Realm().items) do
         local cls, sub = Auction.ItemClassOf(id)
@@ -221,15 +241,19 @@ function Auction.MeSearchGear()
                         if info.equipLoc == "INVTYPE_SHIELD" and not SHIELD[me.token or ""] then ok = false end
                     else
                         if info.equipLoc == "INVTYPE_SHIELD" or sub == 6 then ok = SHIELD[me.token or ""] == true
-                        elseif info.equipLoc ~= "INVTYPE_CLOAK" and sub >= 1 and sub <= 4 and sub > maxArmor then ok = false end
+                        elseif info.equipLoc ~= "INVTYPE_CLOAK" and sub >= 1 and sub <= 4 then
+                            if sub > maxArmor then ok = false
+                            elseif anyArmor and m.armor[sub] ~= true then ok = false end
+                        end
                     end
                     if ok then
                         local score = Score(ItemStats(info.link or ("item:" .. id)), m.weights)
                         if not score then noStats = noStats + 1
                         else
                             local eq = EquippedScore(SLOTS[info.equipLoc], m.weights, eqCache)
-                            local gain = score - eq
-                            if gain > 0.0001 then
+                            local gain = eq and (score - eq) or 0
+                            if not eq then loading = loading + 1
+                            elseif gain > 0.0001 then
                                 out[#out + 1] = { id = id, name = info.name, quality = info.quality, slot = info.equipLoc, minLevel = info.minLevel,
                                     score = score, eq = eq, gain = gain, price = price, value = price / gain }
                             end
@@ -417,6 +441,7 @@ function Auction.BuildMePage(parent)
     local results, extra, profs, searched = {}, {}, {}, false
     local sortKey, sortDesc = "gain", true
     local dirty, dirtyAt = false, 0
+    local retries = 0
 
     ---------------- Kopfzeile
     local bGear, bProf
@@ -428,7 +453,7 @@ function Auction.BuildMePage(parent)
     bGear:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
     bProf = UI.CreateButton(page, L.ME_PROF, 110, 24, function() mode = "prof"; results = {}; searched = false; page.Update() end)
     bProf:SetPoint("LEFT", bGear, "RIGHT", 6, 0)
-    local bSearch = UI.CreateButton(page, L.ME_SEARCH, 140, 24, function() page.Search() end, "primary")
+    local bSearch = UI.CreateButton(page, L.ME_SEARCH, 140, 24, function() page.Search(true) end, "primary")
     bSearch:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
     local bSet = UI.CreateButton(page, L.ME_SETTINGS, 120, 24, function() if page.panel:IsShown() then page.panel:Hide() else page.panel:Show() end end)
     bSet:SetPoint("RIGHT", bSearch, "LEFT", -6, 0)
@@ -598,7 +623,8 @@ function Auction.BuildMePage(parent)
         end
     end
 
-    function page.Search()
+    function page.Search(manual)
+        if manual then retries = 0 else retries = retries + 1 end
         searched = true
         if mode == "gear" then results, extra = Auction.MeSearchGear()
         else results, extra, profs = Auction.MeSearchRecipes() end
@@ -661,6 +687,22 @@ function Auction.BuildMePage(parent)
         onChange = function(v) MeDB().ahead = v end,
     })
     aheadDD:SetPoint("TOPLEFT", panel, "TOPLEFT", 840, -124)
+    Lbl(L.ME_ARMOR, 840, -172, { font = "heading", size = 13, color = "goldLight" })
+    local aBoxes = {}
+    local ARMOR_FB = { [1] = "Stoff", [2] = "Leder", [3] = "Kette", [4] = "Platte" }
+    for sub = 1, 4 do
+        local fn = (G.C_Item and G.C_Item.GetItemSubClassInfo) or G.GetItemSubClassInfo
+        local ok, nm = false, nil
+        if fn then ok, nm = pcall(fn, 4, sub) end
+        nm = (ok and Str(nm)) or ARMOR_FB[sub]
+        local cb = UI.CreateCheckbox(panel, nm, function() local a = MeDB().armor; return a ~= nil and a[sub] == true end, function(on)
+            local d = MeDB(); d.armor = d.armor or {}
+            d.armor[sub] = on and true or nil
+        end)
+        cb:SetPoint("TOPLEFT", panel, "TOPLEFT", 840, -196 - (sub - 1) * 26)
+        cb.sub = sub
+        aBoxes[#aBoxes + 1] = cb
+    end
     local bDone = UI.CreateButton(panel, L.ME_DONE, 120, 26, function() panel:Hide() end, "primary")
     bDone:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -14, 12)
 
@@ -671,6 +713,12 @@ function Auction.BuildMePage(parent)
             wEdits[s.key]:SetText(v == 0 and "0" or tostring(v))
         end
         for _, cb in ipairs(wBoxes) do if cb.Refresh then cb:Refresh() end end
+        local mi = Auction.MeInfo()
+        local maxA = MaxArmor(mi.token, mi.level)
+        for _, cb in ipairs(aBoxes) do
+            if cb.sub > maxA then cb:Hide(); m.armor = m.armor or {}; m.armor[cb.sub] = nil
+            else cb:Show(); if cb.Refresh then cb:Refresh() end end
+        end
         rangeDD:SetValue(m.range or 5)
         aheadDD:SetValue(m.ahead or 25)
     end
@@ -678,7 +726,10 @@ function Auction.BuildMePage(parent)
 
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }) do pcall(ev.RegisterEvent, ev, e) end
-    ev:SetScript("OnEvent", function() if searched and page:IsVisible() then dirty, dirtyAt = true, Now() end end)
+    ev:SetScript("OnEvent", function()
+        -- nur nachladen, solange bei der letzten Suche noch Items fehlten (sonst springt die Liste bei jedem Fremd-Ereignis)
+        if searched and page:IsVisible() and (extra.loading or 0) > 0 and retries < 12 then dirty, dirtyAt = true, Now() end
+    end)
     page:SetScript("OnUpdate", function()
         if dirty and Now() - dirtyAt > 1.5 then page.Search() end
     end)
