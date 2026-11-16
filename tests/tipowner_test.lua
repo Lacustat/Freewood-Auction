@@ -39,4 +39,36 @@ assert(math.abs(tt.point[4] - ((1400 * 0.85 - 1300 * 0.85) + 6)) < 1e-9, "Skalie
 _G.FreewoodMainFrame.shown = false
 A.TipOwner(row)
 assert(tt.anchor == "ANCHOR_RIGHT", "ohne Fenster wie bisher")
+-- Vergleichs-Tooltip ueber dem Haupt-Tooltip
+_G.FreewoodMainFrame = Frame(20, 1400, 900)
+row = Frame(300, 1300, 500)
+A.TipOwner(row)
+tt.shown = true
+function tt:IsShown() return self.shown end
+function tt:GetOwner() return self.owner end
+function tt:GetTop() return 500 end
+local function Shop(h)
+    local f = { h = h, shown = true }
+    function f:IsShown() return self.shown end
+    function f:GetHeight() return self.h end
+    function f:GetEffectiveScale() return 1 end
+    function f:ClearAllPoints() self.point = nil end
+    function f:SetPoint(p, rel, rp, x, y) self.point = { p, rel, rp, x, y } end
+    return f
+end
+_G.UIParent.GetTop = function() return 1000 end
+_G.ShoppingTooltip1, _G.ShoppingTooltip2 = Shop(200), Shop(150)
+_G.ShoppingTooltip2.shown = false
+assert(A.AnchorCompare() == "above", "Platz oben")
+assert(ShoppingTooltip1.point[1] == "BOTTOMLEFT" and ShoppingTooltip1.point[2] == tt and ShoppingTooltip1.point[3] == "TOPLEFT", "ueber dem Haupt-Tooltip")
+ShoppingTooltip2.shown = true
+A.AnchorCompare()
+assert(ShoppingTooltip2.point[2] == ShoppingTooltip1 and ShoppingTooltip2.point[1] == "BOTTOMLEFT", "zweiter darueber gestapelt")
+-- zu wenig Platz oben: darunter
+function tt:GetTop() return 900 end
+assert(A.AnchorCompare() == "below" and ShoppingTooltip1.point[1] == "TOPLEFT" and ShoppingTooltip1.point[3] == "BOTTOMLEFT", "darunter")
+-- fremder Tooltip (anderer Besitzer): nichts anfassen
+tt.owner = {}
+ShoppingTooltip1.point = "unveraendert"
+assert(A.AnchorCompare() == false and ShoppingTooltip1.point == "unveraendert", "fremde Tooltips bleiben")
 print("tipowner_test OK")

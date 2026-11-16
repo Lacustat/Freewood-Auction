@@ -82,6 +82,7 @@ function Auction.TipOwner(owner)
     end
     tt:SetOwner(owner, "ANCHOR_NONE")
     tt:ClearAllPoints()
+    Auction.tipOwner = owner
     local ws, os, ts = win:GetEffectiveScale(), owner:GetEffectiveScale(), tt:GetEffectiveScale()
     local us = G.UIParent:GetEffectiveScale()
     local screenW = G.UIParent:GetWidth() * us
@@ -95,4 +96,44 @@ function Auction.TipOwner(owner)
         tt:SetPoint("TOPRIGHT", owner, "TOPLEFT", dx, 0)
     end
     return tt
+end
+
+-- Vergleichs-Tooltips ("Ausgeruestet") ueber den Haupt-Tooltip legen statt daneben (0.10.2); nur bei unseren Tooltips.
+-- Reicht der Platz oben nicht, kommen sie darunter. Zwei Vergleiche (Ringe, Schmuck) werden gestapelt.
+function Auction.AnchorCompare()
+    local tt = G.GameTooltip
+    if not (tt and Auction.tipOwner and tt.IsShown and tt:IsShown() and tt.GetOwner and tt:GetOwner() == Auction.tipOwner) then return false end
+    local s1, s2 = G.ShoppingTooltip1, G.ShoppingTooltip2
+    if not (s1 and s1:IsShown()) then return false end
+    local two = s2 and s2:IsShown()
+    local ts = tt:GetEffectiveScale()
+    local top = (tt:GetTop() or 0) * ts
+    local screenTop = (G.UIParent:GetTop() or 0) * G.UIParent:GetEffectiveScale()
+    local need = (s1:GetHeight() or 0) * s1:GetEffectiveScale() + (two and ((s2:GetHeight() or 0) * s2:GetEffectiveScale() + 4) or 0) + 4
+    s1:ClearAllPoints()
+    if screenTop - top >= need then
+        s1:SetPoint("BOTTOMLEFT", tt, "TOPLEFT", 0, 4)
+        if two then s2:ClearAllPoints() s2:SetPoint("BOTTOMLEFT", s1, "TOPLEFT", 0, 4) end
+        return "above"
+    end
+    s1:SetPoint("TOPLEFT", tt, "BOTTOMLEFT", 0, -4)
+    if two then s2:ClearAllPoints() s2:SetPoint("TOPLEFT", s1, "BOTTOMLEFT", 0, -4) end
+    return "below"
+end
+
+-- Das Spiel setzt die Vergleiche beim Anzeigen (und teils laufend) neu: danach wieder umsetzen
+do
+    local function Re() Auction.AnchorCompare() end
+    if G.hooksecurefunc then
+        local CM = G.TooltipComparisonManager
+        if CM and type(CM.AnchorShoppingTooltips) == "function" then pcall(G.hooksecurefunc, CM, "AnchorShoppingTooltips", Re) end
+        if type(G.GameTooltip_ShowCompareItem) == "function" then pcall(G.hooksecurefunc, "GameTooltip_ShowCompareItem", Re) end
+    end
+    local tt = G.GameTooltip
+    if tt and tt.HookScript then
+        tt:HookScript("OnUpdate", function(self)
+            if Auction.tipOwner and self:GetOwner() == Auction.tipOwner then Re() end
+        end)
+        tt:HookScript("OnHide", function() Auction.tipOwner = nil end)
+    end
 end
