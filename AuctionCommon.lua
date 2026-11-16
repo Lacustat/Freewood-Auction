@@ -66,3 +66,33 @@ function Auction.AddHover(row, onEnter, onLeave)
         if onLeave then onLeave(self) end
     end)
 end
+
+-- Tooltip neben das Freewood-Fenster statt mitten hinein (0.9.4): auf Hoehe der Zeile, auf der Seite mit mehr Platz.
+-- Ohne sichtbares Hauptfenster wie bisher rechts an der Zeile.
+Auction.TIP_GAP = 6
+Auction.TIP_MIN_ROOM = 320
+function Auction.TipOwner(owner)
+    local tt = G.GameTooltip
+    if not tt then return nil end
+    local win = G.FreewoodMainFrame
+    local ok = win and win.IsVisible and win:IsVisible() and win:GetRight() and owner and owner.GetTop and owner:GetTop()
+    if not ok then
+        tt:SetOwner(owner, "ANCHOR_RIGHT")
+        return tt
+    end
+    tt:SetOwner(owner, "ANCHOR_NONE")
+    tt:ClearAllPoints()
+    local ws, os, ts = win:GetEffectiveScale(), owner:GetEffectiveScale(), tt:GetEffectiveScale()
+    local us = G.UIParent:GetEffectiveScale()
+    local screenW = G.UIParent:GetWidth() * us
+    local roomR = screenW - win:GetRight() * ws
+    local roomL = win:GetLeft() * ws
+    if roomR >= Auction.TIP_MIN_ROOM * ts or roomR >= roomL then
+        local dx = (win:GetRight() * ws - owner:GetRight() * os) / ts + Auction.TIP_GAP
+        tt:SetPoint("TOPLEFT", owner, "TOPRIGHT", dx, 0)
+    else
+        local dx = (win:GetLeft() * ws - owner:GetLeft() * os) / ts - Auction.TIP_GAP
+        tt:SetPoint("TOPRIGHT", owner, "TOPLEFT", dx, 0)
+    end
+    return tt
+end

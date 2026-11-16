@@ -156,7 +156,7 @@ function Auction.BuildDealsPage(parent)
 
     local function Tip(self)
         if not self.id or not G.GameTooltip then return end
-        G.GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        Auction.TipOwner(self)
         local ok = G.GameTooltip.SetHyperlink and pcall(G.GameTooltip.SetHyperlink, G.GameTooltip, "item:" .. self.id)
         if not ok then G.GameTooltip:AddLine("#" .. self.id) end
         local d = self.deal
