@@ -16,6 +16,7 @@ local SPARK_N = 8
 local CAT_W = 176
 local CHART_H = 146
 local FAV_ROW_H = 24
+local PANEL_W, PANEL_GAP = 330, 10   -- Seitenleiste "Wofuer / Wo kaufen" (0.11.0)
 local STAR_FULL = "Interface\\AddOns\\Freewood-Auction\\Media\\Star_Full"
 local STAR_EMPTY = "Interface\\AddOns\\Freewood-Auction\\Media\\Star_Empty"
 
@@ -468,14 +469,161 @@ function Auction.BuildMarketPage(parent)
 
     local scroll = UI.CreateScrollFrame(page)
     -- Kopfzeile und Liste rutschen um die Hoehe der Favoritenleiste nach unten
+    local side   -- Seitenleiste, unten gebaut
     local function PlaceList(favH)
-        hSpark:ClearAllPoints(); hSpark:SetPoint("TOPRIGHT", page, "TOPRIGHT", -68, -(52 + favH))
+        local R = PANEL_W + PANEL_GAP
+        hSpark:ClearAllPoints(); hSpark:SetPoint("TOPRIGHT", page, "TOPRIGHT", -(68 + R), -(52 + favH))
         hName:ClearAllPoints(); hName:SetPoint("TOPLEFT", page, "TOPLEFT", X0, -(52 + favH))
         scroll:ClearAllPoints()
         scroll:SetPoint("TOPLEFT", page, "TOPLEFT", X0, -(76 + favH))
-        scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, CHART_H + 8)
+        scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -R, CHART_H + 8)
+        if side then
+            side:ClearAllPoints()
+            side:SetPoint("TOPLEFT", page, "TOPRIGHT", -PANEL_W, -(52 + favH))
+            side:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, CHART_H + 8)
+        end
     end
     PlaceList(0)
+
+    ---------------- Seitenleiste: Material fuer, Quest-Item fuer, Beim Haendler (Daten aus dem Codex)
+    side = UI.CreatePanel(page, "card", "bronze")
+    local sideScroll = UI.CreateScrollFrame(side)
+    sideScroll:SetPoint("TOPLEFT", side, "TOPLEFT", 6, -6)
+    sideScroll:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", -2, 24)
+    local sideHint = UI.CreateLabel(side, "", { size = 10, color = "textDim" })
+    sideHint:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 8, 6)
+    sideHint:SetPoint("RIGHT", side, "RIGHT", -8, 0)
+    sideHint:SetWordWrap(false)
+    local sideRows = {}
+    page.sideRows = sideRows   -- fuer Tests
+    local SIDE_MAX, SIDE_ROW = 8, 20
+    local function Codex() return FW.Codex end
+    local function Open(kind, id)
+        local C = Codex()
+        if C and C.ShowEntry then C.ShowEntry(kind, id) end
+    end
+    local function SideRow(i)
+        local r = sideRows[i]
+        if r then return r end
+        r = CreateFrame("Button", nil, sideScroll.child)
+        r:SetHeight(SIDE_ROW)
+        r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(r); Colour(r.hl, 1, 1, 1, 0.08)
+        r.right = UI.CreateLabel(r, "", { size = 11, justify = "RIGHT" })
+        r.right:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+        r.left = UI.CreateLabel(r, "", { size = 11 })
+        r.left:SetPoint("LEFT", r, "LEFT", 4, 0)
+        r.left:SetPoint("RIGHT", r.right, "LEFT", -6, 0)
+        r.left:SetWordWrap(false)
+        r:SetScript("OnClick", function(self) if self.onClick then self.onClick() end end)
+        r:SetScript("OnEnter", function(self) if self.tip and G.GameTooltip then self.tip(self) end end)
+        r:SetScript("OnLeave", function() if G.GameTooltip then G.GameTooltip:Hide() end end)
+        sideRows[i] = r
+        return r
+    end
+    local function ShowSide(itemID)
+        local L2 = FW.L
+        local n, y = 0, 0
+        local function Line(kind, left, right, onClick, tip)
+            n = n + 1
+            local r = SideRow(n)
+            r.kind, r.onClick, r.tip = kind, onClick, tip
+            r:SetHeight(kind == "head" and 22 or SIDE_ROW)
+            r.left:SetText(left or "")
+            r.right:SetText(right or "")
+            if kind == "head" then UI.SetFont(r.left, "heading", 13) r.left:SetTextColor(UI.Color("goldLight")) r:EnableMouse(false)
+            else UI.SetFont(r.left, "body", 11) r.left:SetTextColor(UI.Color(kind == "none" and "textDim" or "text")) r:EnableMouse(onClick ~= nil or tip ~= nil) end
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", sideScroll.child, "TOPLEFT", 0, -y)
+            r:SetPoint("TOPRIGHT", sideScroll.child, "TOPRIGHT", 0, -y)
+            r:Show()
+            y = y + (kind == "head" and 24 or SIDE_ROW)
+        end
+        local C = Codex()
+        if not itemID then
+            Line("none", L2.MKT_SIDE_PICK)
+        elseif not (C and C.Uses) then
+            Line("none", L2.MKT_SIDE_NOCODEX)
+        else
+            local U = C.Uses
+            local function More(total)
+                if total > SIDE_MAX then
+                    Line("more", "|cff9a978c" .. string.format(L2.MKT_SIDE_MORE, total - SIDE_MAX) .. "|r", nil, function() Open("items", itemID) end)
+                end
+            end
+            -- Material fuer
+            local recs = U.Recipes(itemID, true)
+            Line("head", L2.MKT_SIDE_RECIPES)
+            if #recs == 0 then Line("none", L2.MKT_SIDE_NONE) end
+            for i, rc in ipairs(recs) do
+                if i > SIDE_MAX then break end
+                local resName = rc.it and (Auction.ItemName(rc.it) or rc.name) or rc.name
+                Line("recipe", rc.it and Auction.ColorName(rc.it, resName) or resName,
+                    string.format(L2.MKT_SIDE_RECIPE_RIGHT, rc.n or 1, rc.prof or "?") .. (rc.skill and (" " .. rc.skill) or ""),
+                    rc.it and function() Open("items", rc.it) end or nil,
+                    function(self)
+                        Auction.TipOwner(self)
+                        if rc.it then pcall(G.GameTooltip.SetHyperlink, G.GameTooltip, "item:" .. rc.it) else G.GameTooltip:SetText(rc.name, 1, 1, 1) end
+                        G.GameTooltip:AddLine(" ")
+                        G.GameTooltip:AddDoubleLine(L2.MKT_SIDE_TIP_RECIPE, rc.name, 0.8, 0.8, 0.8, 1, 1, 1)
+                        G.GameTooltip:AddDoubleLine(L2.MKT_SIDE_TIP_PROF, rc.prof .. (rc.skill and (" (" .. rc.skill .. ")") or ""), 0.8, 0.8, 0.8, 1, 1, 1)
+                        G.GameTooltip:AddDoubleLine(L2.MKT_SIDE_TIP_NEED, (rc.n or 1) .. "x", 0.8, 0.8, 0.8, 1, 1, 1)
+                        G.GameTooltip:AddLine(L2.MKT_SIDE_TIP_OPEN, 0.6, 0.8, 1)
+                        G.GameTooltip:Show()
+                    end)
+            end
+            More(#recs)
+            -- Quest-Item fuer
+            local qs = U.Quests(itemID)
+            Line("head", L2.MKT_SIDE_QUESTS)
+            if #qs == 0 then Line("none", L2.MKT_SIDE_NONE) end
+            for i, qq in ipairs(qs) do
+                if i > SIDE_MAX then break end
+                local zone = qq.zone and C.MapName and C.MapName(qq.zone) or nil
+                Line("quest", (qq.lvl and ("[" .. qq.lvl .. "] ") or "") .. qq.t,
+                    qq.mn and string.format(L2.MKT_SIDE_FROM, qq.mn) or "",
+                    function() Open("quests", qq.id) end,
+                    function(self)
+                        Auction.TipOwner(self)
+                        G.GameTooltip:SetText(qq.t, 1, 0.82, 0)
+                        if qq.lvl then G.GameTooltip:AddDoubleLine(L2.MKT_SIDE_TIP_LEVEL, tostring(qq.lvl), 0.8, 0.8, 0.8, 1, 1, 1) end
+                        if qq.mn then G.GameTooltip:AddDoubleLine(L2.MKT_SIDE_TIP_MINLEVEL, tostring(qq.mn), 0.8, 0.8, 0.8, 1, 1, 1) end
+                        if zone then G.GameTooltip:AddDoubleLine(L2.MKT_SIDE_TIP_ZONE, zone, 0.8, 0.8, 0.8, 1, 1, 1) end
+                        G.GameTooltip:AddLine(L2.MKT_SIDE_TIP_OPEN, 0.6, 0.8, 1)
+                        G.GameTooltip:Show()
+                    end)
+            end
+            More(#qs)
+            -- Beim Haendler
+            local vs = U.Vendors(itemID)
+            local ah = Auction.History(itemID)[1]
+            local ahPrice = ah and ah.min
+            Line("head", L2.MKT_SIDE_VENDORS)
+            if #vs == 0 then Line("none", L2.MKT_SIDE_NONE) end
+            for i, vv in ipairs(vs) do
+                if i > SIDE_MAX then break end
+                local cheaper = vv.price and ahPrice and vv.price < ahPrice
+                Line("vendor", vv.name .. (vv.zone and ("  |cff9a978c" .. vv.zone .. "|r") or ""),
+                    vv.price and ((cheaper and "|cff66dd66" or "") .. Auction.Money(vv.price) .. (cheaper and "|r" or "")) or "?",
+                    function() Open("units", vv.id) end,
+                    function(self)
+                        Auction.TipOwner(self)
+                        G.GameTooltip:SetText(vv.name, 1, 1, 1)
+                        if vv.zone then G.GameTooltip:AddDoubleLine(L2.MKT_SIDE_TIP_ZONE, vv.zone, 0.8, 0.8, 0.8, 1, 1, 1) end
+                        if vv.price then G.GameTooltip:AddDoubleLine(L2.MKT_SIDE_TIP_PRICE, Auction.Money(vv.price), 0.8, 0.8, 0.8, 1, 1, 1) end
+                        if ahPrice then G.GameTooltip:AddDoubleLine(L2.MKT_SIDE_TIP_AH, Auction.Money(ahPrice), 0.8, 0.8, 0.8, 1, 1, 1) end
+                        if cheaper then G.GameTooltip:AddLine(L2.MKT_SIDE_CHEAPER, 0.4, 0.87, 0.4) end
+                        G.GameTooltip:AddLine(L2.MKT_SIDE_TIP_OPEN, 0.6, 0.8, 1)
+                        G.GameTooltip:Show()
+                    end)
+            end
+            More(#vs)
+        end
+        for i = n + 1, #sideRows do sideRows[i]:Hide() end
+        sideScroll:SetContentHeight(math.max(y, 10))
+        local C2 = Codex()
+        sideHint:SetText(C2 and C2.Uses and C2.Uses.ClickSetting() ~= "off" and string.format(L2.MKT_SIDE_CLICKHINT, C2.Uses.ClickText()) or "")
+    end
+    page.ShowSide = ShowSide
 
     ---------------- Favoritenleiste (zwischen Suchzeile und Liste)
     local favBar = CreateFrame("Frame", nil, page)
@@ -830,6 +978,7 @@ function Auction.BuildMarketPage(parent)
     DrawChart = function(d)
         chartData = d
         PaintLegend()
+        if ShowSide then ShowSide(d and d.id) end
         for _, b in ipairs(bars) do b:Hide() b.hit:Hide() b.lbl:Hide() end
         if not d then
             chartTitle:SetText(L.MKT_PICK)

@@ -184,4 +184,43 @@ page.Refresh()
 local shown, more = 0, nil
 for _, c in ipairs(chips) do if c.shown then shown = shown + 1 if c.more then more = c end end end
 assert(more and more.name.text:find("weitere", 1, true), "Kaertchen +n weitere")
+-- Seitenleiste mit Codex-Daten
+local openedEntry
+FW.Codex = { ShowEntry = function(k, id) openedEntry = k .. ":" .. id end, MapName = function() return "Durotar" end,
+    Uses = {
+        Recipes = function(id) if id == 4306 then local t = {} for k = 1, 10 do t[k] = { prof = "Schneiderei", name = "Rezept " .. k, it = 4305, n = 4, skill = 100 + k } end return t end return {} end,
+        Quests = function(id) if id == 4306 then return { { id = 100, t = "Seide für Mama", lvl = 25, mn = 20, zone = 1411 } } end return {} end,
+        Vendors = function(id) if id == 4306 then return { { id = 7, name = "Händler Billig", zone = "Orgrimmar", price = 150 } } end return {} end,
+        ClickSetting = function() return "ctrlalt" end, ClickText = function() return "Strg+Alt+Linksklick" end } }
+items[4305] = { cls = 7, sub = 5, name = "Seidenstoffballen" }
+_G.GameTooltip = setmetatable({}, { __index = function() return function() end end })
+Auction.MarketJump(4306)
+local srows = page.sideRows
+local texts = {}
+for _, r in ipairs(srows) do if r.shown then texts[#texts + 1] = { kind = r.kind, left = r.left.text, right = r.right.text, r = r } end end
+local function Find(kind, pat) for _, t in ipairs(texts) do if t.kind == kind and (not pat or t.left:find(pat, 1, true)) then return t end end end
+assert(Find("head", "MKT_SIDE_RECIPES") and Find("head", "MKT_SIDE_QUESTS") and Find("head", "MKT_SIDE_VENDORS"), "drei Abschnitte")
+local nRec = 0
+for _, t in ipairs(texts) do if t.kind == "recipe" then nRec = nRec + 1 end end
+assert(nRec == 8, "hoechstens 8 Rezepte: " .. nRec)
+assert(Find("more"), "+n weitere")
+local qrow = Find("quest", "Seide für Mama")
+assert(qrow and qrow.left:find("[25]", 1, true) and qrow.right ~= "", "Quest mit Stufe und ab Stufe")
+local vrow = Find("vendor", "Händler Billig")
+assert(vrow and vrow.right:find("150c", 1, true) and vrow.right:find("66dd66", 1, true), "Händler günstiger als Auktion = grün")
+-- Klick springt in die Datenbank
+qrow.r.scripts.OnClick(qrow.r)
+assert(openedEntry == "quests:100", "Quest im Codex")
+vrow.r.scripts.OnClick(vrow.r)
+assert(openedEntry == "units:7", "Händler im Codex")
+Find("recipe").r.scripts.OnClick(Find("recipe").r)
+assert(openedEntry == "items:4305", "Rezept -> Ergebnis-Item im Codex")
+-- Tooltip laeuft ohne Fehler
+Find("recipe").r.scripts.OnEnter(Find("recipe").r)
+vrow.r.scripts.OnEnter(vrow.r)
+-- Item ohne Eintraege: "nichts in der Datenbank"
+Auction.MarketJump(2825)
+local none = 0
+for _, r in ipairs(srows) do if r.shown and r.kind == "none" then none = none + 1 end end
+assert(none == 3, "drei leere Abschnitte")
 print("markets_test OK")
