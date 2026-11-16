@@ -14,7 +14,10 @@ local ROW_H = 22
 local MAX_ROWS = 150
 local SPARK_N = 8
 local CAT_W = 176
-local CHART_H = 120
+local CHART_H = 146
+local FAV_ROW_H = 24
+local STAR_FULL = "Interface\\AddOns\\Freewood-Auction\\Media\\Star_Full"
+local STAR_EMPTY = "Interface\\AddOns\\Freewood-Auction\\Media\\Star_Empty"
 
 -- Symbole der Hauptkategorien (Item-Klassen des Spiels); unbekannte Klassen bekommen das Fragezeichen
 local ICONS = {
@@ -224,6 +227,95 @@ function Auction.MarketList(cls, sub, nameFilter)
     return out, { day = Median(chD), week = Median(chW), n = #out }
 end
 
+------------------------------------------------------------------------
+-- Favoriten (0.10.0): fuer alle Charaktere in FreewoodAuctionDB.fav (Liste von Item-IDs, Reihenfolge = Einfuegen)
+------------------------------------------------------------------------
+
+Auction.FAV_MAX = 16
+local function FavList()
+    local db = G.FreewoodAuctionDB
+    if type(db) ~= "table" then return {} end
+    if type(db.fav) ~= "table" then db.fav = {} end
+    return db.fav
+end
+Auction.FavList = FavList
+
+function Auction.IsFav(id)
+    for _, v in ipairs(FavList()) do if v == id then return true end end
+    return false
+end
+
+-- Rueckgabe: true = jetzt Favorit, false = entfernt, nil, "full" = Liste voll
+function Auction.ToggleFav(id)
+    id = tonumber(id)
+    if not id then return nil end
+    local list = FavList()
+    for i, v in ipairs(list) do
+        if v == id then
+            table.remove(list, i)
+            FW:Fire("AUCTION_FAV_CHANGED", id)
+            return false
+        end
+    end
+    if #list >= Auction.FAV_MAX then return nil, "full" end
+    list[#list + 1] = id
+    FW:Fire("AUCTION_FAV_CHANGED", id)
+    return true
+end
+
+-- Kurzinfo fuer ein Favoriten-Kaertchen: Name, Preis, Aenderung zum vorigen Eintrag (nil ohne Daten)
+function Auction.FavInfo(id)
+    local mode = Setting("mode", "avg")
+    local hist = Auction.History(id)
+    local l = hist[1]
+    local name = Auction.ItemName(id)
+    if not l then return { id = id, name = name } end
+    local day = Changes(hist, nil, mode)
+    return { id = id, name = name, price = mode == "min" and l.min or l.avg, day = day, min = l.min, avg = l.avg, qty = l.qty or 0 }
+end
+
+------------------------------------------------------------------------
+-- Diagramm (0.10.0): Art eines Eintrags, Kalenderwoche, Farben (einstellbar)
+------------------------------------------------------------------------
+
+-- Tag (Tage seit 1.1.1970, UTC) -> Wochentag 0 = Montag ... 6 = Sonntag
+function Auction.Weekday(day) return (day + 3) % 7 end
+
+-- "day" = einzelner Wochentag Mo-Fr, "weekend" = Samstag/Sonntag, "week" = Werktage einer Woche zusammengefasst
+function Auction.BarKind(e)
+    if e.merged then return "week" end
+    return Auction.Weekday(e.day) >= 5 and "weekend" or "day"
+end
+
+-- ISO-Kalenderwoche des Tages (Woche mit dem Donnerstag)
+function Auction.IsoWeek(day)
+    local monday = day - Auction.Weekday(day)
+    local thursday = monday + 3
+    local t = G.date and G.date("!*t", thursday * 86400)
+    if type(t) ~= "table" or not t.yday then return nil end
+    local jan1 = thursday - (t.yday - 1)
+    return math.floor((thursday - jan1) / 7) + 1
+end
+
+Auction.CHART_COLORS = {
+    day = { 0.90, 0.75, 0.30 },       -- gold
+    weekend = { 0.25, 0.78, 0.82 },   -- tuerkis
+    week = { 0.55, 0.45, 0.20 },      -- dunkelgold
+}
+function Auction.ChartColor(kind)
+    local s = Auction.db and Auction.db.settings
+    local c = s and type(s.chartColors) == "table" and s.chartColors[kind]
+    if type(c) == "table" and tonumber(c[1]) then return c[1], c[2], c[3] end
+    local d = Auction.CHART_COLORS[kind] or Auction.CHART_COLORS.day
+    return d[1], d[2], d[3]
+end
+function Auction.SetChartColor(kind, r, g, b)
+    local s = Auction.db and Auction.db.settings
+    if not s or not Auction.CHART_COLORS[kind] then return end
+    if type(s.chartColors) ~= "table" then s.chartColors = {} end
+    if r == nil then s.chartColors[kind] = nil else s.chartColors[kind] = { r, g, b } end
+end
+
 local function Pct(v)
     if not v then return "|cff9a978c-|r" end
     local col = v > 0.0005 and GREEN or (v < -0.0005 and RED or "ffcccccc")
@@ -368,16 +460,183 @@ function Auction.BuildMarketPage(parent)
     end
     local hBuy = Head("", "spark", 62); hBuy:Hide()
     local hSpark = Head(L.MKT_COL_TREND, "spark", SPARK_N * 7 + 8)
-    hSpark:SetPoint("TOPRIGHT", page, "TOPRIGHT", -68, -52)
     local hQty = Head(L.DEAL_COL_QTY, "qty", 50); hQty:SetPoint("RIGHT", hSpark, "LEFT", -2, 0)
     local hWeek = Head(L.MKT_COL_WEEK, "week", 74); hWeek:SetPoint("RIGHT", hQty, "LEFT", -2, 0)
     local hDay = Head(L.MKT_COL_DAY, "day", 74); hDay:SetPoint("RIGHT", hWeek, "LEFT", -2, 0)
     local hPrice = Head(L.MKT_COL_PRICE, "price", 96); hPrice:SetPoint("RIGHT", hDay, "LEFT", -2, 0)
-    local hName = Head(L.DEAL_COL_NAME, "name", 120); hName:SetPoint("TOPLEFT", page, "TOPLEFT", X0, -52)
+    local hName = Head(L.DEAL_COL_NAME, "name", 120)
 
     local scroll = UI.CreateScrollFrame(page)
-    scroll:SetPoint("TOPLEFT", page, "TOPLEFT", X0, -76)
-    scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, CHART_H + 8)
+    -- Kopfzeile und Liste rutschen um die Hoehe der Favoritenleiste nach unten
+    local function PlaceList(favH)
+        hSpark:ClearAllPoints(); hSpark:SetPoint("TOPRIGHT", page, "TOPRIGHT", -68, -(52 + favH))
+        hName:ClearAllPoints(); hName:SetPoint("TOPLEFT", page, "TOPLEFT", X0, -(52 + favH))
+        scroll:ClearAllPoints()
+        scroll:SetPoint("TOPLEFT", page, "TOPLEFT", X0, -(76 + favH))
+        scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, CHART_H + 8)
+    end
+    PlaceList(0)
+
+    ---------------- Favoritenleiste (zwischen Suchzeile und Liste)
+    local favBar = CreateFrame("Frame", nil, page)
+    favBar:SetPoint("TOPLEFT", page, "TOPLEFT", X0, -46)
+    favBar:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+    favBar:SetHeight(FAV_ROW_H)
+    local favHint = UI.CreateLabel(favBar, "", { size = 11, color = "textDim" })
+    favHint:SetPoint("LEFT", favBar, "LEFT", 2, 0)
+    local chips = {}
+    local Jump   -- wird unten gesetzt
+    local favMore   -- Liste der weiteren Favoriten
+
+    local function ChipTip(self)
+        if not G.GameTooltip or not self.id then return end
+        Auction.TipOwner(self)
+        local ok = G.GameTooltip.SetHyperlink and pcall(G.GameTooltip.SetHyperlink, G.GameTooltip, "item:" .. self.id)
+        if not ok then G.GameTooltip:AddLine("#" .. tostring(self.id)) end
+        G.GameTooltip:AddLine(" ")
+        G.GameTooltip:AddLine(L.MKT_FAV_CHIP_TIP, 0.6, 0.8, 1, true)
+        G.GameTooltip:Show()
+    end
+    local function Chip(i)
+        local c = chips[i]
+        if c then return c end
+        c = CreateFrame("Button", nil, favBar)
+        c:SetHeight(FAV_ROW_H - 2)
+        c.bg = UI.CreatePanel(c, "card", "bronze")
+        c.bg:SetAllPoints(c)
+        c.bg:EnableMouse(false)
+        c.hl = c:CreateTexture(nil, "HIGHLIGHT"); c.hl:SetAllPoints(c); Colour(c.hl, 1, 1, 1, 0.08)
+        c.star = c:CreateTexture(nil, "OVERLAY"); c.star:SetSize(12, 12); c.star:SetPoint("LEFT", c, "LEFT", 5, 0)
+        c.star:SetTexture(STAR_FULL)
+        c.info = UI.CreateLabel(c, "", { size = 11, justify = "RIGHT" })
+        c.info:SetPoint("RIGHT", c, "RIGHT", -6, 0)
+        c.name = UI.CreateLabel(c, "", { size = 11 })
+        c.name:SetPoint("LEFT", c.star, "RIGHT", 4, 0)
+        c.name:SetPoint("RIGHT", c.info, "LEFT", -4, 0)
+        c.name:SetWordWrap(false)
+        c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        c:SetScript("OnClick", function(self, button)
+            if self.more then
+                if favMore then if favMore:IsShown() then favMore:Hide() else favMore.Open(self) end end
+                return
+            end
+            if button == "RightButton" then
+                Auction.ToggleFav(self.id)
+                if G.GameTooltip then G.GameTooltip:Hide() end
+            elseif Jump then
+                Jump(self.id)
+            end
+        end)
+        c:SetScript("OnEnter", function(self) if not self.more then ChipTip(self) end end)
+        c:SetScript("OnLeave", function() if G.GameTooltip then G.GameTooltip:Hide() end end)
+        chips[i] = c
+        return c
+    end
+    local function FillChip(c, id)
+        local f = Auction.FavInfo(id)
+        c.id, c.more = id, nil
+        c.star:Show()
+        c.name:SetText(Auction.ColorName(id, f.name or ("#" .. id)))
+        if f.price then c.info:SetText(Auction.Money(f.price) .. "  " .. Pct(f.day))
+        else c.info:SetText("|cff9a978c" .. L.MKT_FAV_NODATA .. "|r") end
+    end
+
+    -- Aufklappliste fuer Favoriten, die nicht mehr in zwei Zeilen passen
+    favMore = UI.CreatePanel(page, "panel", "gold")
+    favMore:SetFrameStrata("DIALOG")
+    favMore:SetClampedToScreen(true)
+    favMore:EnableMouse(true)
+    favMore:Hide()
+    favMore.rows = {}
+    function favMore.Open(anchor)
+        local list = favMore.ids or {}
+        local w = 300
+        for i, id in ipairs(list) do
+            local r = favMore.rows[i]
+            if not r then
+                r = CreateFrame("Button", nil, favMore)
+                r:SetSize(w - 12, 22)
+                r:SetPoint("TOPLEFT", favMore, "TOPLEFT", 6, -6 - (i - 1) * 22)
+                r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(r); Colour(r.hl, 1, 1, 1, 0.08)
+                r.info = UI.CreateLabel(r, "", { size = 11, justify = "RIGHT" }); r.info:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+                r.name = UI.CreateLabel(r, "", { size = 11 }); r.name:SetPoint("LEFT", r, "LEFT", 4, 0)
+                r.name:SetPoint("RIGHT", r.info, "LEFT", -4, 0); r.name:SetWordWrap(false)
+                r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                r:SetScript("OnClick", function(self, button)
+                    if button == "RightButton" then Auction.ToggleFav(self.id) else favMore:Hide() if Jump then Jump(self.id) end end
+                end)
+                r:SetScript("OnEnter", function(self) ChipTip(self) end)
+                r:SetScript("OnLeave", function() if G.GameTooltip then G.GameTooltip:Hide() end end)
+                favMore.rows[i] = r
+            end
+            local f = Auction.FavInfo(id)
+            r.id = id
+            r.name:SetText(Auction.ColorName(id, f.name or ("#" .. id)))
+            r.info:SetText(f.price and (Auction.Money(f.price) .. "  " .. Pct(f.day)) or ("|cff9a978c" .. L.MKT_FAV_NODATA .. "|r"))
+            r:Show()
+        end
+        for i = #list + 1, #favMore.rows do favMore.rows[i]:Hide() end
+        favMore:SetSize(w, 12 + #list * 22)
+        favMore:ClearAllPoints()
+        favMore:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
+        favMore:Show()
+    end
+    page:HookScript("OnHide", function() favMore:Hide() end)
+
+    -- Leiste aufbauen; Rueckgabe: Hoehe, um die die Liste nach unten rutscht
+    local function LayoutFav()
+        local list = FavList()
+        if #list == 0 then
+            for _, c in ipairs(chips) do c:Hide() end
+            favHint:SetText(L.MKT_FAV_HINT)
+            favHint:Show()
+            favBar:SetHeight(18)
+            favMore:Hide()
+            return 18
+        end
+        favHint:Hide()
+        local availW = math.max(200, (favBar:GetWidth() or 0) > 50 and favBar:GetWidth() or (page:GetWidth() - X0))
+        local perRow = math.max(1, math.floor((availW + 4) / 214))
+        local chipW = math.floor((availW - (perRow - 1) * 4) / perRow)
+        local cap = perRow * 2
+        local shown = #list
+        local more = 0
+        if shown > cap then shown, more = cap - 1, #list - (cap - 1) end
+        local n = 0
+        for i = 1, shown do
+            n = n + 1
+            local c = Chip(n)
+            FillChip(c, list[i])
+            c:SetWidth(chipW)
+            c:ClearAllPoints()
+            local row, col = math.floor((n - 1) / perRow), (n - 1) % perRow
+            c:SetPoint("TOPLEFT", favBar, "TOPLEFT", col * (chipW + 4), -row * FAV_ROW_H)
+            c:Show()
+        end
+        if more > 0 then
+            n = n + 1
+            local c = Chip(n)
+            c.id, c.more = nil, true
+            c.star:Hide()
+            c.name:SetText(string.format(L.MKT_FAV_MORE, more))
+            c.info:SetText("")
+            c:SetWidth(chipW)
+            c:ClearAllPoints()
+            local row, col = math.floor((n - 1) / perRow), (n - 1) % perRow
+            c:SetPoint("TOPLEFT", favBar, "TOPLEFT", col * (chipW + 4), -row * FAV_ROW_H)
+            c:Show()
+            local rest = {}
+            for i = shown + 1, #list do rest[#rest + 1] = list[i] end
+            favMore.ids = rest
+            if favMore:IsShown() then favMore.Open(c) end
+        else
+            favMore:Hide()
+        end
+        for i = n + 1, #chips do chips[i]:Hide() end
+        local rowsN = math.floor((n - 1) / perRow) + 1
+        favBar:SetHeight(rowsN * FAV_ROW_H)
+        return rowsN * FAV_ROW_H
+    end
 
     -- Diagramm
     local chart = CreateFrame("Frame", nil, page)
@@ -394,14 +653,150 @@ function Auction.BuildMarketPage(parent)
     chartNote:SetPoint("RIGHT", chart, "RIGHT", -6, 0)
     chartNote:SetWordWrap(false)
     local bars = {}
+    local chartData
+    page.chartBars = bars   -- fuer Tests
 
-    local function DrawChart(d)
-        for _, b in ipairs(bars) do b:Hide() end
+    -- Favoriten-Stern im Diagramm-Titel
+    local chartStar = CreateFrame("Button", nil, chart)
+    chartStar:SetSize(18, 18)
+    chartStar:SetPoint("TOPRIGHT", chart, "TOPRIGHT", -6, -3)
+    chartStar.tex = chartStar:CreateTexture(nil, "ARTWORK"); chartStar.tex:SetAllPoints(chartStar)
+    chartStar:SetScript("OnClick", function()
+        if not chartData then return end
+        local on, why = Auction.ToggleFav(chartData.id)
+        if why == "full" then FW:Print(string.format(L.MKT_FAV_FULL, Auction.FAV_MAX)) end
+    end)
+    chartStar:SetScript("OnEnter", function(self)
+        if not G.GameTooltip or not chartData then return end
+        G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        G.GameTooltip:SetText(Auction.IsFav(chartData.id) and L.MKT_FAV_TIP_DEL or L.MKT_FAV_TIP_ADD, 1, 1, 1)
+        G.GameTooltip:Show()
+    end)
+    chartStar:SetScript("OnLeave", function() if G.GameTooltip then G.GameTooltip:Hide() end end)
+    chartTitle:SetPoint("RIGHT", chartStar, "LEFT", -6, 0)
+    chartStar:Hide()
+
+    -- Legende unten rechts: Farbe anklicken = aendern, Rechtsklick = Standard
+    local DrawChart
+    local legend = CreateFrame("Frame", nil, chart)
+    legend:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", -6, 3)
+    legend:SetSize(10, 14)
+    local legendItems = {}
+    local function PickColor(kind)
+        local picker = G.ColorPickerFrame
+        if not picker then return end
+        local r, g, b = Auction.ChartColor(kind)
+        local function Changed()
+            local nr, ng, nb = picker:GetColorRGB()
+            Auction.SetChartColor(kind, nr, ng, nb)
+            if DrawChart then DrawChart(chartData) end
+        end
+        local function Cancel()
+            Auction.SetChartColor(kind, r, g, b)
+            if DrawChart then DrawChart(chartData) end
+        end
+        if picker.SetupColorPickerAndShow then
+            picker:SetupColorPickerAndShow({ r = r, g = g, b = b, hasOpacity = false, swatchFunc = Changed, cancelFunc = Cancel })
+        else
+            picker.hasOpacity = false
+            picker.func, picker.cancelFunc = Changed, Cancel
+            picker:SetColorRGB(r, g, b)
+            picker:Show()
+        end
+    end
+    local prevItem
+    for _, kind in ipairs({ "day", "weekend", "week" }) do
+        local it = CreateFrame("Button", nil, legend)
+        it:SetHeight(14)
+        it.sw = it:CreateTexture(nil, "ARTWORK"); it.sw:SetSize(12, 12); it.sw:SetPoint("LEFT", it, "LEFT", 0, 0)
+        it.text = UI.CreateLabel(it, L["MKT_LEG_" .. string.upper(kind)], { size = 11, color = "textDim" })
+        it.text:SetPoint("LEFT", it.sw, "RIGHT", 4, 0)
+        it:SetWidth(16 + (it.text:GetStringWidth() or 60) + 4)
+        if prevItem then it:SetPoint("LEFT", prevItem, "RIGHT", 10, 0) else it:SetPoint("LEFT", legend, "LEFT", 0, 0) end
+        it.kind = kind
+        it:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        it:SetScript("OnClick", function(self, button)
+            if button == "RightButton" then
+                Auction.SetChartColor(self.kind, nil)
+                if DrawChart then DrawChart(chartData) end
+            else
+                PickColor(self.kind)
+            end
+        end)
+        it:SetScript("OnEnter", function(self)
+            if not G.GameTooltip then return end
+            G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            G.GameTooltip:SetText(L["MKT_LEG_" .. string.upper(self.kind)], 1, 1, 1)
+            G.GameTooltip:AddLine(L.MKT_LEG_TIP, 0.8, 0.8, 0.8, true)
+            G.GameTooltip:Show()
+        end)
+        it:SetScript("OnLeave", function() if G.GameTooltip then G.GameTooltip:Hide() end end)
+        legendItems[#legendItems + 1] = it
+        prevItem = it
+    end
+    local function PaintLegend()
+        local w = 0
+        for i, it in ipairs(legendItems) do
+            local r, g, b = Auction.ChartColor(it.kind)
+            Colour(it.sw, r, g, b, 1)
+            w = w + it:GetWidth() + (i > 1 and 10 or 0)
+        end
+        legend:SetWidth(w)
+    end
+    PaintLegend()
+    chartNote:SetPoint("RIGHT", legend, "LEFT", -10, 0)
+
+    local WD = {}
+    for w in string.gmatch(L.MKT_WD_SHORT, "[^,]+") do WD[#WD + 1] = w end
+    local WDL = {}
+    for w in string.gmatch(L.MKT_WD_LONG, "[^,]+") do WDL[#WDL + 1] = w end
+    local function DateText(day) return G.date and G.date("!%d.%m.%Y", day * 86400) or tostring(day) end
+
+    local function BarTip(self)
+        local e = self.entry
+        if not e or not G.GameTooltip then return end
+        G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        if e.merged then
+            local monday = e.day - Auction.Weekday(e.day)
+            G.GameTooltip:SetText(string.format(L.MKT_BAR_WEEK, Auction.IsoWeek(e.day) or 0), 1, 1, 1)
+            G.GameTooltip:AddLine(string.format(L.MKT_BAR_WEEK_DAYS, DateText(monday), DateText(monday + 4), e.n or 0), 0.8, 0.8, 0.8)
+        else
+            G.GameTooltip:SetText((WDL[Auction.Weekday(e.day) + 1] or "?") .. ", " .. DateText(e.day), 1, 1, 1)
+        end
+        local r, g, b = Auction.ChartColor(Auction.BarKind(e))
+        G.GameTooltip:AddLine(L["MKT_LEG_" .. string.upper(Auction.BarKind(e))], r, g, b)
+        G.GameTooltip:AddDoubleLine(L.MKT_BAR_AVG, Auction.Money(e.avg), 0.8, 0.8, 0.8, 1, 1, 1)
+        G.GameTooltip:AddDoubleLine(L.MKT_BAR_MIN, Auction.Money(e.min), 0.8, 0.8, 0.8, 1, 1, 1)
+        G.GameTooltip:AddDoubleLine(L.MKT_BAR_QTY, tostring(e.qty or 0), 0.8, 0.8, 0.8, 1, 1, 1)
+        G.GameTooltip:Show()
+    end
+    local function Bar(i)
+        local b = bars[i]
+        if b then return b end
+        b = CreateFrame("Frame", nil, chart)
+        b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetAllPoints(b)
+        b.hit = CreateFrame("Frame", nil, chart)   -- Mausflaeche ueber die volle Hoehe, auch bei kurzen Balken
+        b.hit:EnableMouse(true)
+        b.hit:SetScript("OnEnter", function(self) self.bar.tex:SetAlpha(0.7) BarTip(self) end)
+        b.hit:SetScript("OnLeave", function(self) self.bar.tex:SetAlpha(1) if G.GameTooltip then G.GameTooltip:Hide() end end)
+        b.hit.bar = b
+        b.lbl = UI.CreateLabel(chart, "", { size = 9, color = "textDim", justify = "CENTER" })
+        bars[i] = b
+        return b
+    end
+
+    DrawChart = function(d)
+        chartData = d
+        PaintLegend()
+        for _, b in ipairs(bars) do b:Hide() b.hit:Hide() b.lbl:Hide() end
         if not d then
             chartTitle:SetText(L.MKT_PICK)
             chartNote:SetText("")
+            chartStar:Hide()
             return
         end
+        chartStar:Show()
+        chartStar.tex:SetTexture(Auction.IsFav(d.id) and STAR_FULL or STAR_EMPTY)
         local hist = Auction.History(d.id)
         local mode = Auction.db and Auction.db.settings and Auction.db.settings.mode or "avg"
         local n = math.min(#hist, 40)
@@ -411,24 +806,41 @@ function Auction.BuildMarketPage(parent)
             lo = lo and math.min(lo, v) or v
             hi = hi and math.max(hi, v) or v
         end
-        chartTitle:SetText(Auction.ColorName(d.id, d.name) .. "  |cff9a978c" .. (hist[1] and Auction.Money(mode == "min" and hist[1].min or hist[1].avg) or "") .. "|r")
-        if not lo then chartNote:SetText("") return end
+        chartTitle:SetText(Auction.ColorName(d.id, d.name or Auction.ItemName(d.id)) .. "  |cff9a978c" .. (hist[1] and Auction.Money(mode == "min" and hist[1].min or hist[1].avg) or "") .. "|r")
+        if not lo then chartNote:SetText(L.MKT_FAV_NODATA) return end
         local cw = chart:GetWidth() or 0
         if cw < 100 then cw = 600 end
-        local areaH, areaW = CHART_H - 46, cw - 20
+        local BASE = 34                              -- Balken stehen ueber der Beschriftungszeile
+        local areaH, areaW = CHART_H - BASE - 26, cw - 20
         local bw = math.max(3, math.min(18, math.floor(areaW / math.max(n, 1)) - 2))
+        local labelEvery = (bw >= 16) and 1 or ((bw >= 8) and 2 or 4)
         local span = math.max(hi - lo, 1)
         for i = 1, n do
             local e = hist[n - i + 1]              -- links alt, rechts neu
             local v = mode == "min" and e.min or e.avg
-            local b = bars[i]
-            if not b then b = Solid(chart, "ARTWORK"); bars[i] = b end
+            local b = Bar(i)
             local h = 4 + math.floor((v - lo) / span * (areaH - 4))
+            local x = 8 + (i - 1) * (bw + 2)
             b:ClearAllPoints()
             b:SetSize(bw, h)
-            b:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", 8 + (i - 1) * (bw + 2), 20)
-            if e.merged then Colour(b, 0.55, 0.45, 0.2, 0.9) else Colour(b, 0.9, 0.75, 0.3, 0.95) end
+            b:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", x, BASE)
+            local r, g, bl = Auction.ChartColor(Auction.BarKind(e))
+            Colour(b.tex, r, g, bl, 0.95)
+            b.tex:SetAlpha(1)
             b:Show()
+            b.hit.entry = e
+            b.hit:ClearAllPoints()
+            b.hit:SetSize(bw + 2, areaH + 14)
+            b.hit:SetPoint("BOTTOMLEFT", chart, "BOTTOMLEFT", x - 1, BASE - 14)
+            b.hit:Show()
+            if (n - i) % labelEvery == 0 then
+                b.lbl:SetText(e.merged and string.format(L.MKT_KW, Auction.IsoWeek(e.day) or 0) or (WD[Auction.Weekday(e.day) + 1] or "?"))
+                b.lbl:ClearAllPoints()
+                b.lbl:SetPoint("TOP", b, "BOTTOM", 0, -2)
+                local lr, lg, lb = Auction.ChartColor(Auction.BarKind(e))
+                b.lbl:SetTextColor(0.55 + lr * 0.45, 0.55 + lg * 0.45, 0.55 + lb * 0.45)
+                b.lbl:Show()
+            end
         end
         chartNote:SetText(string.format(L.MKT_CHART_NOTE, Auction.Money(lo), Auction.Money(hi), n))
     end
@@ -469,8 +881,28 @@ function Auction.BuildMarketPage(parent)
         r.day:SetPoint("RIGHT", r.week, "LEFT", -2, 0); r.day:SetWidth(74)
         r.price = UI.CreateLabel(r, "", { size = 11, justify = "RIGHT" })
         r.price:SetPoint("RIGHT", r.day, "LEFT", -2, 0); r.price:SetWidth(96)
+        r.star = CreateFrame("Button", nil, r)
+        r.star:SetSize(16, 16)
+        r.star:SetPoint("LEFT", r, "LEFT", 2, 0)
+        r.star.tex = r.star:CreateTexture(nil, "ARTWORK"); r.star.tex:SetAllPoints(r.star)
+        r.star:SetScript("OnClick", function()
+            if not r.id then return end
+            local on, why = Auction.ToggleFav(r.id)
+            if why == "full" then FW:Print(string.format(L.MKT_FAV_FULL, Auction.FAV_MAX)) end
+        end)
+        r.star:SetScript("OnEnter", function(self)
+            self.tex:SetAlpha(1)
+            if not G.GameTooltip or not r.id then return end
+            G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            G.GameTooltip:SetText(Auction.IsFav(r.id) and L.MKT_FAV_TIP_DEL or L.MKT_FAV_TIP_ADD, 1, 1, 1)
+            G.GameTooltip:Show()
+        end)
+        r.star:SetScript("OnLeave", function(self)
+            if r.id and not Auction.IsFav(r.id) then self.tex:SetAlpha(0.45) end
+            if G.GameTooltip then G.GameTooltip:Hide() end
+        end)
         r.name = UI.CreateLabel(r, "", { size = 12 })
-        r.name:SetPoint("LEFT", r, "LEFT", 2, 0)
+        r.name:SetPoint("LEFT", r.star, "RIGHT", 4, 0)
         r.name:SetPoint("RIGHT", r.price, "LEFT", -4, 0)
         r.name:SetWordWrap(false)
         Auction.AddHover(r, Tip, function() if G.GameTooltip then G.GameTooltip:Hide() end end)
@@ -483,8 +915,11 @@ function Auction.BuildMarketPage(parent)
         return r
     end
 
+    local pendingJump
+
     local function Refresh()
         dirty = false
+        PlaceList(LayoutFav())
         local cats, unknown = LayoutCats()
         if selCls == nil and cats[1] then selCls = cats[1].cls; Set("marketClass", selCls) end
         local list, idx = {}, { n = 0 }
@@ -501,6 +936,13 @@ function Auction.BuildMarketPage(parent)
             return x < y
         end)
         local n = math.min(#list, MAX_ROWS)
+        -- gewaehltes Item (z. B. per Favorit angesprungen) immer sichtbar halten
+        if selected and #list > MAX_ROWS then
+            for i = MAX_ROWS + 1, #list do
+                if list[i].id == selected then list[MAX_ROWS], list[i] = list[i], list[MAX_ROWS] break end
+            end
+        end
+        local selIndex, selData
         for i = 1, n do
             local d = list[i]
             local r = GetRow(i)
@@ -529,6 +971,10 @@ function Auction.BuildMarketPage(parent)
                 else b:Hide() end
             end
             if r.selTex then if d.id == selected then r.selTex:Show() else r.selTex:Hide() end end
+            local fav = Auction.IsFav(d.id)
+            r.star.tex:SetTexture(fav and STAR_FULL or STAR_EMPTY)
+            r.star.tex:SetAlpha(fav and 1 or 0.45)
+            if d.id == selected then selIndex, selData = i, d end
             r:Show()
         end
         for i = n + 1, #rows do rows[i]:Hide() end
@@ -546,9 +992,43 @@ function Auction.BuildMarketPage(parent)
         else
             index:SetText("")
         end
+        if pendingJump then
+            local id = pendingJump
+            pendingJump = nil
+            if selIndex then
+                local sf = scroll.scroll
+                local viewH = sf and sf:GetHeight() or 0
+                local target = (selIndex - 1) * ROW_H - math.max(0, viewH / 2 - ROW_H)
+                local maxS = math.max(0, n * ROW_H - viewH)
+                if sf then sf:SetVerticalScroll(math.min(math.max(target, 0), maxS)) end
+                if scroll.UpdateScroll then scroll.UpdateScroll() end
+                DrawChart(selData)
+            else
+                DrawChart({ id = id, name = Auction.ItemName(id) })
+            end
+        elseif selected and chartData and chartData.id == selected then
+            DrawChart(selData or chartData)   -- Stern und Farben im Diagramm aktuell halten
+        end
         if not selected then DrawChart(nil) end
     end
     page.Refresh = Refresh
+
+    -- Favorit anspringen: Kategorie waehlen, Item markieren, hinscrollen, Preisverlauf zeigen
+    Jump = function(id)
+        local cls, sub = Auction.ItemClassOf(id)
+        if cls ~= nil then
+            selCls, selSub = cls, sub
+            Set("marketClass", selCls); Set("marketSub", selSub)
+        end
+        local ft = filter:GetText()
+        if ft ~= "" then
+            local nm = Auction.ItemName(id)
+            if not nm or not string.find(string.lower(nm), string.lower(ft), 1, true) then filter.edit:SetText("") end
+        end
+        selected, pendingJump = id, id
+        Refresh()
+    end
+    Auction.MarketJump = function(id) Jump(id) end
 
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }) do pcall(ev.RegisterEvent, ev, e) end
@@ -557,6 +1037,7 @@ function Auction.BuildMarketPage(parent)
         if dirty and page:IsVisible() and Now() - dirtyAt > 0.7 then Refresh() end
     end)
     FW:On("AUCTION_DATA_CHANGED", function() dirty, dirtyAt = true, 0 end, page)
+    FW:On("AUCTION_FAV_CHANGED", function() dirty, dirtyAt = true, 0 end, page)
     page:SetScript("OnShow", function() Refresh() end)
     return page
 end
