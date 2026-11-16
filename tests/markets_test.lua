@@ -50,7 +50,11 @@ local UI = {}
 UI.Color = function() return 1, 1, 1, 1 end
 UI.SetFont = function() end
 UI.CreatePanel = function() return Widget() end
-UI.CreateLabel = function(_, t) local w = Widget() w.text = t or "" w.GetStringWidth = function() return 60 end return w end
+UI.CreateLabel = function(parent, t)
+    local w = Widget() w.text = t or "" w.parent = parent
+    w.GetStringWidth = function(self) return #(rawget(self, "text") or "") * 6 end
+    return w
+end
 UI.CreateButton = function(_, text, _, _, fn)
     local b = Widget() b.text = text
     if fn then b.scripts.OnClick = fn end
@@ -162,4 +166,22 @@ _G.GameTooltip = setmetatable({}, { __index = function(_, k)
     return function() end end })
 bars[1].hit.scripts.OnEnter(bars[1].hit)
 assert(tipLines[1] == "KW 45" and tipLines[2] ~= nil, "Wochen-Tooltip mit KW und Zeitraum")
+-- Favoriten-Kaertchen: Texte liegen im Rahmen (nicht verdeckt), Breite richtet sich nach dem Text
+page.Refresh()
+local chips = page.favChips
+local c1, c2
+for _, c in ipairs(chips) do
+    if c.shown and c.id == 4306 then c1 = c elseif c.shown and c.id == 2825 then c2 = c end
+end
+assert(c1 and c2, "zwei Kaertchen sichtbar")
+assert(c1.name.parent == c1.bg and c1.info.parent == c1.bg, "Name und Preis im Rahmen")
+assert(c1.name.text == "Seidenstoff" and c1.info.text:find("222c", 1, true), "Name und Preis gesetzt")
+assert(c1:GetWidth() < c2:GetWidth(), "kurzer Name = schmaleres Kaertchen")
+assert(c1:GetWidth() < 250, "nicht mehr feste Breite: " .. c1:GetWidth())
+-- viele Favoriten: zwei Zeilen, Rest hinter "+n weitere"
+for k = 1, 14 do items[20000 + k] = { cls = 7, sub = 5, name = "Ein ziemlich langer Itemname Nummer " .. k } Auction.ToggleFav(20000 + k) end
+page.Refresh()
+local shown, more = 0, nil
+for _, c in ipairs(chips) do if c.shown then shown = shown + 1 if c.more then more = c end end end
+assert(more and more.name.text:find("weitere", 1, true), "Kaertchen +n weitere")
 print("markets_test OK")

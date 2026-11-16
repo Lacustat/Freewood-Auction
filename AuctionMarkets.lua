@@ -485,6 +485,7 @@ function Auction.BuildMarketPage(parent)
     local favHint = UI.CreateLabel(favBar, "", { size = 11, color = "textDim" })
     favHint:SetPoint("LEFT", favBar, "LEFT", 2, 0)
     local chips = {}
+    page.favChips = chips   -- fuer Tests
     local Jump   -- wird unten gesetzt
     local favMore   -- Liste der weiteren Favoriten
 
@@ -505,15 +506,17 @@ function Auction.BuildMarketPage(parent)
         c.bg = UI.CreatePanel(c, "card", "bronze")
         c.bg:SetAllPoints(c)
         c.bg:EnableMouse(false)
-        c.hl = c:CreateTexture(nil, "HIGHLIGHT"); c.hl:SetAllPoints(c); Colour(c.hl, 1, 1, 1, 0.08)
-        c.star = c:CreateTexture(nil, "OVERLAY"); c.star:SetSize(12, 12); c.star:SetPoint("LEFT", c, "LEFT", 5, 0)
+        -- Stern, Name und Preis liegen im Rahmen (Kind-Fenster), sonst verdeckt er sie (0.10.1)
+        c.hl = c.bg:CreateTexture(nil, "HIGHLIGHT"); c.hl:SetAllPoints(c.bg); Colour(c.hl, 1, 1, 1, 0.08)
+        c:SetScript("OnEnter", nil)
+        c.star = c.bg:CreateTexture(nil, "OVERLAY"); c.star:SetSize(12, 12); c.star:SetPoint("LEFT", c.bg, "LEFT", 6, 0)
         c.star:SetTexture(STAR_FULL)
-        c.info = UI.CreateLabel(c, "", { size = 11, justify = "RIGHT" })
-        c.info:SetPoint("RIGHT", c, "RIGHT", -6, 0)
-        c.name = UI.CreateLabel(c, "", { size = 11 })
+        c.name = UI.CreateLabel(c.bg, "", { size = 11 })
         c.name:SetPoint("LEFT", c.star, "RIGHT", 4, 0)
-        c.name:SetPoint("RIGHT", c.info, "LEFT", -4, 0)
         c.name:SetWordWrap(false)
+        c.info = UI.CreateLabel(c.bg, "", { size = 11 })
+        c.info:SetPoint("LEFT", c.name, "RIGHT", 8, 0)
+        c.info:SetWordWrap(false)
         c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         c:SetScript("OnClick", function(self, button)
             if self.more then
@@ -527,18 +530,40 @@ function Auction.BuildMarketPage(parent)
                 Jump(self.id)
             end
         end)
-        c:SetScript("OnEnter", function(self) if not self.more then ChipTip(self) end end)
-        c:SetScript("OnLeave", function() if G.GameTooltip then G.GameTooltip:Hide() end end)
+        c:SetScript("OnEnter", function(self) if not self.more then ChipTip(self) end self.hl:Show() end)
+        c:SetScript("OnLeave", function(self) self.hl:Hide() if G.GameTooltip then G.GameTooltip:Hide() end end)
+        c.hl:Hide()
         chips[i] = c
         return c
+    end
+    -- Kaertchen fuellen; Breite nach dem Text (Name hoechstens 170 Pixel, dann gekuerzt)
+    local NAME_MAX = 170
+    local function Fit(c, withStar)
+        local nw = math.min(NAME_MAX, math.ceil(c.name:GetStringWidth() or 60))
+        c.name:SetWidth(math.max(nw, 1))
+        local iw = math.ceil(c.info:GetStringWidth() or 0)
+        c.info:SetWidth(math.max(iw, 1))
+        local w = (withStar and 22 or 6) + nw + (iw > 0 and (8 + iw) or 0) + 8
+        c:SetWidth(w)
+        return w
     end
     local function FillChip(c, id)
         local f = Auction.FavInfo(id)
         c.id, c.more = id, nil
         c.star:Show()
+        c.name:ClearAllPoints(); c.name:SetPoint("LEFT", c.star, "RIGHT", 4, 0)
         c.name:SetText(Auction.ColorName(id, f.name or ("#" .. id)))
         if f.price then c.info:SetText(Auction.Money(f.price) .. "  " .. Pct(f.day))
         else c.info:SetText("|cff9a978c" .. L.MKT_FAV_NODATA .. "|r") end
+        return Fit(c, true)
+    end
+    local function FillMore(c, more)
+        c.id, c.more = nil, true
+        c.star:Hide()
+        c.name:ClearAllPoints(); c.name:SetPoint("LEFT", c.bg, "LEFT", 6, 0)
+        c.name:SetText(string.format(L.MKT_FAV_MORE, more))
+        c.info:SetText("")
+        return Fit(c, false)
     end
 
     -- Aufklappliste fuer Favoriten, die nicht mehr in zwei Zeilen passen
@@ -596,44 +621,61 @@ function Auction.BuildMarketPage(parent)
         end
         favHint:Hide()
         local availW = math.max(200, (favBar:GetWidth() or 0) > 50 and favBar:GetWidth() or (page:GetWidth() - X0))
-        local perRow = math.max(1, math.floor((availW + 4) / 214))
-        local chipW = math.floor((availW - (perRow - 1) * 4) / perRow)
-        local cap = perRow * 2
-        local shown = #list
-        local more = 0
-        if shown > cap then shown, more = cap - 1, #list - (cap - 1) end
-        local n = 0
-        for i = 1, shown do
-            n = n + 1
-            local c = Chip(n)
-            FillChip(c, list[i])
-            c:SetWidth(chipW)
+        local GAP, ROWS = 4, 2
+        local x, row, n = 0, 0, 0
+        local placedAll = true
+        local i = 1
+        local function Place(c, w)
+            if x > 0 and x + w > availW then x, row = 0, row + 1 end
             c:ClearAllPoints()
-            local row, col = math.floor((n - 1) / perRow), (n - 1) % perRow
-            c:SetPoint("TOPLEFT", favBar, "TOPLEFT", col * (chipW + 4), -row * FAV_ROW_H)
+            c:SetPoint("TOPLEFT", favBar, "TOPLEFT", x, -row * FAV_ROW_H)
             c:Show()
+            x = x + w + GAP
         end
-        if more > 0 then
+        while i <= #list do
+            local c = Chip(n + 1)
+            local w = FillChip(c, list[i])
+            local fitsHere = (x == 0 or x + w <= availW)
+            local nextRow = fitsHere and row or row + 1
+            if nextRow >= ROWS then placedAll = false break end
+            -- in der letzten Zeile Platz fuer "+n weitere" lassen, falls danach noch etwas kommt
+            if nextRow == ROWS - 1 and i < #list then
+                local startX = fitsHere and x or 0
+                local probe = Chip(n + 2)
+                local mw = FillMore(probe, #list - i)
+                probe:Hide()
+                if startX + w + GAP + mw > availW then
+                    -- passt nur, wenn es das letzte ist; sonst hier abbrechen
+                    local restFits = true
+                    local tx = startX + w + GAP
+                    for k = i + 1, #list do
+                        local t = Chip(n + 2)
+                        local tw = FillChip(t, list[k])
+                        t:Hide()
+                        if tx + tw > availW then restFits = false break end
+                        tx = tx + tw + GAP
+                    end
+                    if not restFits then placedAll = false break end
+                end
+            end
+            n = n + 1
+            Place(c, w)
+            i = i + 1
+        end
+        if not placedAll then
             n = n + 1
             local c = Chip(n)
-            c.id, c.more = nil, true
-            c.star:Hide()
-            c.name:SetText(string.format(L.MKT_FAV_MORE, more))
-            c.info:SetText("")
-            c:SetWidth(chipW)
-            c:ClearAllPoints()
-            local row, col = math.floor((n - 1) / perRow), (n - 1) % perRow
-            c:SetPoint("TOPLEFT", favBar, "TOPLEFT", col * (chipW + 4), -row * FAV_ROW_H)
-            c:Show()
+            local mw = FillMore(c, #list - i + 1)
+            Place(c, mw)
             local rest = {}
-            for i = shown + 1, #list do rest[#rest + 1] = list[i] end
+            for k = i, #list do rest[#rest + 1] = list[k] end
             favMore.ids = rest
             if favMore:IsShown() then favMore.Open(c) end
         else
             favMore:Hide()
         end
-        for i = n + 1, #chips do chips[i]:Hide() end
-        local rowsN = math.floor((n - 1) / perRow) + 1
+        for k = n + 1, #chips do chips[k]:Hide() end
+        local rowsN = row + 1
         favBar:SetHeight(rowsN * FAV_ROW_H)
         return rowsN * FAV_ROW_H
     end
