@@ -59,7 +59,8 @@ local FALLBACK = { [S] = 1, [A_] = 1, [ST] = 1, [IN] = 1, [SP] = 1, [AR] = 0.03,
 
 function Auction.MeInfo()
     local name = G.UnitName and G.UnitName("player") or "?"
-    local realm = G.GetRealmName and G.GetRealmName() or ""
+    -- leerer Realmname vom Spiel zaehlt nicht (0.12.3, Forever_Failure F-37)
+    local realm = (FW.Util and FW.Util.RealmName and FW.Util.RealmName()) or (G.GetRealmName and G.GetRealmName()) or ""
     local className, token
     if G.UnitClass then className, token = G.UnitClass("player") end
     return { key = tostring(name) .. "-" .. tostring(realm), name = name, class = Str(className) or "?", token = token,
@@ -852,4 +853,16 @@ G.SlashCmdList["FREEWOODAUCTION"] = function(msg)
     elseif prevSlash then
         prevSlash(msg)
     end
+end
+
+-- Einstellungen von "Fuer mich" unter "Name-" (leerer Realm) in den richtigen Charakter uebernehmen (0.12.3)
+function Auction.FixEmptyRealmMe()
+    local U = FW.Util
+    local raw = FW.db and FW.db.modules and FW.db.modules.Auction
+    local realm = U and U.RealmName and U.RealmName()
+    if not (raw and realm and U.FixEmptyRealmEntry) then return false end
+    return U.FixEmptyRealmEntry(raw.me, "-", realm)
+end
+if FW.Util and FW.Util.OnRealmFix then
+    FW.Util.OnRealmFix("Auktion", Auction.FixEmptyRealmMe)
 end

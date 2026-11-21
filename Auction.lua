@@ -74,8 +74,10 @@ local function NonEmpty(v)
 end
 
 function Auction.RealmName()
+    -- zuerst der gemeinsame Realmname des Core (merkt sich den letzten echten Namen; Core 0.57.0)
+    local name = FW.Util and FW.Util.NormalizedRealm and NonEmpty(FW.Util.NormalizedRealm()) or nil
     local okN, n = pcall(function() return GetNormalizedRealmName and GetNormalizedRealmName() end)
-    local name = okN and NonEmpty(n) or nil
+    name = name or (okN and NonEmpty(n)) or nil
     if not name then
         local okR, r = pcall(function() return GetRealmName and GetRealmName() end)
         r = okR and NonEmpty(r) or nil
