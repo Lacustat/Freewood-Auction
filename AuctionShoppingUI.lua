@@ -19,7 +19,7 @@ local UI = FW.UI
 local Shop = Auction.Shop
 
 local LIST_W = 270
-local EDIT_H = 128
+local EDIT_H = 212
 local ROW_H = 20
 local QUALS = { nil, 0, 1, 2, 3, 4 }
 
@@ -115,14 +115,14 @@ function Auction.BuildShoppingPage(parent)
     ------------------------------------------------------------------
     -- Links: Eintraege der Liste, darunter bei Bedarf das Bearbeitungsfeld
     ------------------------------------------------------------------
-    local left = CreateFrame("Frame", nil, page)
+    -- Hintergruende sind selbst die Eltern der Inhalte: Beschriftungen auf einem Rahmen darunter wuerden vom
+    -- Hintergrund verdeckt (0.14.1: "Eintraege (1)", "Hoechstpreis", "Stufe" waren unsichtbar)
+    local left = UI.CreatePanel(page, "card", "bronze")
     left:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -10)
     left:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
     left:SetWidth(LIST_W)
-    local leftBg = UI.CreatePanel(left, "card", "bronze")
-    leftBg:SetAllPoints(left)
     local title = UI.CreateLabel(left, "", { size = 12, color = "gold" })
-    title:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -8)
+    title:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -9)
     local bAddEntry = UI.CreateButton(left, L.SHOP_ADD_ENTRY, 90, 20, nil, "primary")
     bAddEntry:SetPoint("TOPRIGHT", left, "TOPRIGHT", -6, -5)
     local emptyHint = UI.CreateLabel(left, L.SHOP_ENTRIES_EMPTY, { size = 11, color = "textDim" })
@@ -133,20 +133,27 @@ function Auction.BuildShoppingPage(parent)
     entryScroll:SetPoint("RIGHT", left, "RIGHT", -4, 0)
     local entryRows = {}
 
-    -- Bearbeitungsfeld (nur sichtbar bei "+ Eintrag" oder Klick auf eine Zeile)
-    local editor = CreateFrame("Frame", nil, left)
+    -- Bearbeitungsfeld (nur sichtbar bei "+ Eintrag" oder Klick auf eine Zeile): Formular, links Beschriftung,
+    -- rechts Feld, jede Angabe eine Zeile (0.14.1)
+    local editor = UI.CreatePanel(left, "bgDeep", "gold")
     editor:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 6, 6)
     editor:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -6, 6)
     editor:SetHeight(EDIT_H)
-    local edBg = UI.CreatePanel(editor, "bgDeep", "gold")
-    edBg:SetAllPoints(editor)
     editor:Hide()
     local edTitle = UI.CreateLabel(editor, "", { size = 12, color = "gold" })
-    edTitle:SetPoint("TOPLEFT", editor, "TOPLEFT", 8, -6)
+    edTitle:SetPoint("TOPLEFT", editor, "TOPLEFT", 10, -8)
+
+    local FIELD_X = 96
+    local function RowY(n) return -28 - (n - 1) * 30 end
+    local function RowLabel(text, n)
+        local l = UI.CreateLabel(editor, text, { size = 12 })
+        l:SetPoint("TOPLEFT", editor, "TOPLEFT", 10, RowY(n) - 4)
+        return l
+    end
 
     local term = Edit(editor, 200, 22)
-    term:SetPoint("TOPLEFT", editor, "TOPLEFT", 8, -24)
-    term:SetPoint("RIGHT", editor, "RIGHT", -8, 0)
+    term:SetPoint("TOPLEFT", editor, "TOPLEFT", 10, RowY(1))
+    term:SetPoint("RIGHT", editor, "RIGHT", -10, 0)
     term.edit:SetScript("OnEditFocusGained", function() activeTerm = term end)
     term.edit:SetScript("OnTextChanged", function(_, user) if user then term.exactFromLink = nil end end)
     local termHint = UI.CreateLabel(term, L.SHOP_TERM_HINT, { size = 11, color = "textDim" })
@@ -156,22 +163,27 @@ function Auction.BuildShoppingPage(parent)
     term.edit:HookScript("OnTextChanged", function() if term:GetText() == "" then termHint:Show() else termHint:Hide() end end)
 
     local exact = UI.CreateCheckbox(editor, L.SHOP_EXACT, function() return editor.exact == true end, function(v) editor.exact = v and true or false end)
-    exact:SetPoint("TOPLEFT", term, "BOTTOMLEFT", 0, -6)
-    exact:SetWidth(112)
-    local maxBox = Edit(editor, 80, 22)
-    maxBox:SetPoint("TOPRIGHT", term, "BOTTOMRIGHT", 0, -6)
-    local maxLabel = UI.CreateLabel(editor, L.SHOP_MAX, { size = 12 })
-    maxLabel:SetPoint("RIGHT", maxBox, "LEFT", -6, 0)
+    exact:SetPoint("TOPLEFT", editor, "TOPLEFT", 8, RowY(2))
+    exact:SetWidth(200)
 
-    local lvlLabel = UI.CreateLabel(editor, L.SHOP_LEVEL, { size = 12 })
-    lvlLabel:SetPoint("TOPLEFT", exact, "BOTTOMLEFT", 2, -12)
-    local lvlMin = Edit(editor, 34, 22)
-    lvlMin:SetPoint("LEFT", lvlLabel, "RIGHT", 6, 0)
+    RowLabel(L.SHOP_MAX, 3)
+    local maxBox = Edit(editor, 110, 22)
+    maxBox:SetPoint("TOPLEFT", editor, "TOPLEFT", FIELD_X, RowY(3))
+    local maxHint = UI.CreateLabel(editor, L.SHOP_MAX_HINT, { size = 11, color = "textDim" })
+    maxHint:SetPoint("LEFT", maxBox, "RIGHT", 6, 0)
+
+    RowLabel(L.SHOP_LEVEL, 4)
+    local lvlMin = Edit(editor, 40, 22)
+    lvlMin:SetPoint("TOPLEFT", editor, "TOPLEFT", FIELD_X, RowY(4))
     lvlMin.edit:SetNumeric(true) lvlMin.edit:SetMaxLetters(2)
-    local lvlMax = Edit(editor, 34, 22)
-    lvlMax:SetPoint("LEFT", lvlMin, "RIGHT", 4, 0)
+    local dash = UI.CreateLabel(editor, "–", { size = 12, color = "textDim" })
+    dash:SetPoint("LEFT", lvlMin, "RIGHT", 6, 0)
+    local lvlMax = Edit(editor, 40, 22)
+    lvlMax:SetPoint("LEFT", lvlMin, "RIGHT", 20, 0)
     lvlMax.edit:SetNumeric(true) lvlMax.edit:SetMaxLetters(2)
-    local qualDD = UI.CreateDropdown(editor, 116, 22, {
+
+    RowLabel(L.SHOP_QUALITY, 5)
+    local qualDD = UI.CreateDropdown(editor, 140, 22, {
         getOptions = function()
             local o = {}
             for i = 1, 6 do o[#o + 1] = { value = QUALS[i] or -1, text = QualText(QUALS[i]) } end
@@ -180,12 +192,11 @@ function Auction.BuildShoppingPage(parent)
         textOf = function(v) return QualText(v ~= -1 and v or nil) end,
         onChange = function(v) editor.minQuality = (v ~= -1) and v or nil end,
     })
-    qualDD:SetPoint("RIGHT", maxBox, "RIGHT", 0, 0)
-    qualDD:SetPoint("TOP", lvlMin, "TOP", 0, 0)
+    qualDD:SetPoint("TOPLEFT", editor, "TOPLEFT", FIELD_X, RowY(5))
     qualDD:SetValue(-1)
 
     local bAdd = UI.CreateButton(editor, L.SHOP_ADD, 100, 22, nil, "primary")
-    bAdd:SetPoint("BOTTOMRIGHT", editor, "BOTTOMRIGHT", -8, 8)
+    bAdd:SetPoint("BOTTOMRIGHT", editor, "BOTTOMRIGHT", -10, 10)
     local bCancel = UI.CreateButton(editor, L.SHOP_CANCEL_EDIT, 90, 22, nil)
     bCancel:SetPoint("RIGHT", bAdd, "LEFT", -6, 0)
 
