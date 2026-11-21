@@ -1,6 +1,6 @@
 # Freewood-Auction
 
-**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.14.2 · Interface 16001 (World of Warcraft: Forever).
+**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.15.0 · Interface 16001 (World of Warcraft: Forever).
 
 ## Inhalt · Contents
 - [Deutsch](#deutsch)
@@ -13,6 +13,7 @@
 Scannt das Auktionshaus und merkt sich Preise (Minimum, Durchschnitt) mit einem kurzen Verlauf. Die Werte fließen in den Codex und in die Kaufvorschläge des Levelplans ein.
 
 ### Funktionen
+- 0.15.0: Erklärungen als goldenes „i“ aus dem Core (ab Core 0.58.0): Hinweis zu Preisen und Daten hinter der Überschrift der Einstellungen, Hinweis zur Menge beim Verkaufen, Höchstpreis der Einkaufsliste. Im Spiel ungeprüft.
 - 0.14.2: Höchstpreis erklärt ein kleines „i“ im Tooltip statt eines Beispieltexts neben dem Feld. Im Spiel ungeprüft.
 - 0.14.1: Bearbeitungsfeld der Einkaufsliste als Formular (Beschriftung links, Feld rechts, je Angabe eine Zeile: Suchbegriff, Genauer Name, Höchstpreis mit Beispiel, Stufe von–bis, Qualität) und höher; die Überschriften „Einträge (n)“, „Eintrag bearbeiten“, „Höchstpreis“ und „Stufe“ lagen unter dem Hintergrund und sind jetzt sichtbar. Im Spiel ungeprüft.
 - 0.14.0: **Einkaufsliste neu aufgebaut:** oben die Liste als Aufklappmenü mit Neu / Umbenennen / Löschen (Name direkt dort eingeben, Enter = OK, Esc = Abbrechen) und rechts „Liste durchsuchen“; links die Einträge mit ihren Filtern als kurze Hinweise (Klick = bearbeiten, X beim Drüberfahren = entfernen) und „+ Eintrag“; das Bearbeitungsfeld erscheint links unten nur bei Bedarf und bleibt nach dem Hinzufügen für den nächsten Eintrag offen; rechts breit die Ergebnisse, ein Klick auf die Zeile zeigt das Item wie „Anzeigen“. **Reiter im Auktionshaus** beginnen jetzt wie bei Blizzard unter dem runden Porträt, das Porträt bleibt sichtbar. Im Spiel ungeprüft.
@@ -59,6 +60,7 @@ GPL-3.0, siehe `LICENSE`.
 Scans the auction house and remembers prices (minimum, average) with a short history. The values feed the Codex and the buying suggestions of the level plan.
 
 ### Features
+- 0.15.0: explanations as the golden "i" from the Core (Core 0.58.0 or later): note on prices and data behind the settings heading, quantity hint when selling, max. price of the shopping list. Not verified in game.
 - 0.14.2: the max. price is explained by a small "i" with a tooltip instead of example text next to the field. Not verified in game.
 - 0.14.1: shopping list edit box as a form (label left, field right, one row each: search term, exact name, max. price with example, level from–to, quality) and taller; the headings "Entries (n)", "Edit entry", "Max. price" and "Level" were hidden under the background and are visible now. Not verified in game.
 - 0.14.0: **shopping list rebuilt:** the list at the top as a dropdown with New / Rename / Delete (type the name right there, Enter = OK, Esc = cancel) and "Search list" on the right; on the left the entries with their filters as short hints (click = edit, X on hover = remove) and "+ Entry"; the edit box appears at the bottom left only when needed and stays open for the next entry after adding; on the right, wide, the results, clicking a row shows the item like "Show". **Auction house tabs** now start below the round portrait like Blizzard's own, the portrait stays visible. Not verified in game.

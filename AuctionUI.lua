@@ -60,6 +60,11 @@ local function Build(content)
     divider2:SetPoint("TOPRIGHT", settings, "TOPRIGHT", -16, -178)
     local optTitle = UI.CreateLabel(settings, L.AUC_OPT_HEADER, { font = "heading", size = 14, color = "goldLight" })
     optTitle:SetPoint("TOPLEFT", settings, "TOPLEFT", 16, -190)
+    -- Hinweis zu Preisen und Daten als "i" hinter der Ueberschrift (0.15.0, vorher Text ueber "Daten loeschen")
+    if UI.CreateInfoIcon then
+        local optInfo = UI.CreateInfoIcon(settings, L.AUC_OPT_HEADER, L.AUC_NOTE)
+        optInfo:SetPoint("LEFT", optTitle, "RIGHT", 6, 0)
+    end
 
     -- Optionen in zwei Spalten (links Einstellungen, rechts Qualitaeten); die Breite folgt dem Fenster
     local COL_TOP = 216
@@ -101,7 +106,7 @@ local function Build(content)
         Auction.db.settings.fee = on and true or false
         Auction.Announce()
     end)
-    sL:Add(feeBox, { fit = true, gap = 14 })
+    sL:Add(feeBox, { fit = true, gap = 4 })
     local autoBox = UI.CreateCheckbox(colL, L.AUC_OPT_AUTO, function() return Auction.db.settings.autoScan end, function(on)
         Auction.db.settings.autoScan = on and true or false
     end)
@@ -181,8 +186,6 @@ local function Build(content)
         qualBoxes[#qualBoxes + 1] = box
     end
 
-    local note = UI.CreateLabel(bottom, L.AUC_NOTE, { size = 11, color = "textDim", justifyV = "TOP" })
-    sB:Add(note, { fit = true, gap = 0 })
 
     local armed = false
     local deleteButton
@@ -207,7 +210,7 @@ local function Build(content)
         Auction.message = L.AUC_DELETED
         f.Refresh()
     end, "default")
-    sB:Add(deleteButton, { height = 28, gap = 14 })
+    sB:Add(deleteButton, { height = 28, gap = 4 })
 
     -- Seitenwahl (oben rechts neben der Ueberschrift)
     f.pages = {}

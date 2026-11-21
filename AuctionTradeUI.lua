@@ -138,8 +138,9 @@ function Auction.BuildPostPage(parent)
         onChange = function(v) Set("postDuration", v) end,
     })
     dur:SetPoint("LEFT", qty, "RIGHT", 12, 0)
-    local hint = UI.CreateLabel(page, L.POST_QTY_HINT, { size = 11, color = "textDim" })
-    hint:SetPoint("LEFT", dur, "RIGHT", 12, 0)
+    -- Erklaerung als "i" (0.15.0)
+    local hint = UI.CreateInfoIcon and UI.CreateInfoIcon(page, L.POST_QTY, L.POST_QTY_HINT)
+    if hint then hint:SetPoint("LEFT", dur, "RIGHT", 8, 0) end
 
     local dirty, dirtyAt = true, 0
     local function Refresh()
