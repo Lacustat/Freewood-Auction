@@ -388,10 +388,17 @@ local function ReadOne(ah, i)
     local name, _, count, quality, _, _, _, _, _, buyout, _, _, _, _, _, saleStatus, itemID = ah.GetReplicateItemInfo(i)
     if saleStatus == 1 then return nil end
     if type(buyout) ~= "number" or buyout <= 0 or type(count) ~= "number" or count <= 0 then return nil end
-    if not itemID and ah.GetReplicateItemLink then
-        itemID = ItemIDFromLink(ah.GetReplicateItemLink(i))
+    -- Link: Item-ID (falls sie fehlt) und die Qualitaet aus der Linkfarbe (seit 0.12.0). Die Qualitaet aus
+    -- GetReplicateItemInfo ist bei ungeladenen Items oft "weiss" (Hurrikan stand weiss in der Liste).
+    local link
+    if ah.GetReplicateItemLink then
+        local okL, l = pcall(ah.GetReplicateItemLink, i)
+        if okL then link = l end
     end
+    if not itemID and link then itemID = ItemIDFromLink(link) end
     if not itemID then return nil end
+    local lq = Auction.QualityFromLink and Auction.QualityFromLink(link)
+    if lq ~= nil then quality = lq end
     return itemID, name, math.floor(buyout / count), count, quality
 end
 
@@ -409,6 +416,11 @@ local function Finish(scan)
         items = items + 1
     end
     for id, name in pairs(scan.names) do r.names[id] = name end
+    -- im letzten Scan angeboten (Schnaeppchen nur daraus, Maerkte zeigen den Rest grau; seit 0.12.0)
+    r.scanID = (r.scanID or 0) + 1
+    r.seen = r.seen or {}
+    for id in pairs(scan.agg) do r.seen[id] = r.scanID end
+    for id in pairs(r.seen) do if not r.items[id] then r.seen[id] = nil end end
     r.qual = r.qual or {}
     for id, q in pairs(scan.qual) do r.qual[id] = q end
     Auction.Purge()

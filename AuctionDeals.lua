@@ -63,7 +63,8 @@ function Auction.DealList(mode, minProfit, nameFilter)
         local n = #rec
         if n >= 4 then
             local day, min, avg, qty = rec[n - 3], rec[n - 2], rec[n - 1], rec[n]
-            if min and min > 0 then
+            -- nur Items, die im letzten Scan angeboten wurden (alte Preise verkaufter Items sind keine Schnaeppchen; 0.12.0)
+            if min and min > 0 and not (Auction.InLastScan and Auction.InLastScan(id) == false) then
                 if sellCache[id] == nil and not nameCache[id] then ItemData(id) end
                 local nm = nameCache[id]
                 if mode == "vendor" and sellCache[id] == nil then unknown = unknown + 1 end
@@ -176,8 +177,8 @@ function Auction.BuildDealsPage(parent)
         r = CreateFrame("Frame", nil, scroll.child)
         r:SetHeight(ROW_H)
         r:EnableMouse(true)
-        r.buy = UI.CreateButton(r, L.DEAL_BUY, 60, 18, function()
-            if r.deal and Auction.BuyDeal then Auction.BuyDeal(r.deal, tonumber(Setting("dealMin", 100)) or 100) end
+        r.buy = UI.CreateButton(r, L.DEAL_SHOW, 60, 18, function()
+            if r.deal and Auction.ShowInAH then Auction.ShowInAH(r.deal.id) end
         end)
         r.buy:SetPoint("RIGHT", r, "RIGHT", -2, 0)
         r.qty = UI.CreateLabel(r, "", { size = 11, justify = "RIGHT" })

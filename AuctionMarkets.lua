@@ -1050,9 +1050,9 @@ function Auction.BuildMarketPage(parent)
         r = CreateFrame("Frame", nil, scroll.child)
         r:SetHeight(ROW_H)
         r.selTex = Solid(r, "BACKGROUND"); r.selTex:SetAllPoints(r); Colour(r.selTex, 0.78, 0.6, 0.24, 0.22); r.selTex:Hide()
-        r.buy = UI.CreateButton(r, L.DEAL_BUY, 60, 18, function()
+        r.buy = UI.CreateButton(r, L.DEAL_SHOW, 60, 18, function()
             local d = r.data
-            if d and Auction.BuyDeal then Auction.BuyDeal({ id = d.id, ah = d.min, ref = math.floor(d.min * 1.1), noProfit = true }, 0) end
+            if d and Auction.ShowInAH then Auction.ShowInAH(d.id) end
         end)
         r.buy:SetPoint("RIGHT", r, "RIGHT", -2, 0)
         r.sparkFrame = CreateFrame("Frame", nil, r)
@@ -1141,8 +1141,14 @@ function Auction.BuildMarketPage(parent)
             r:SetPoint("TOPLEFT", scroll.child, "TOPLEFT", 0, -(i - 1) * ROW_H)
             r:SetPoint("TOPRIGHT", scroll.child, "TOPRIGHT", 0, -(i - 1) * ROW_H)
             r.data, r.id = d, d.id
-            r.name:SetText(Auction.ColorName(d.id, d.name))
-            r.price:SetText(Auction.Money(d.price))
+            -- nicht im letzten Scan: grau mit Hinweis (Preis ist der zuletzt gesehene; 0.12.0)
+            if Auction.InLastScan and Auction.InLastScan(d.id) == false then
+                r.name:SetText("|cff7f7f7f" .. tostring(d.name or ("#" .. d.id)) .. "  (" .. L.MKT_NOT_IN_SCAN .. ")|r")
+                r.price:SetText("|cff7f7f7f" .. Auction.Money(d.price) .. "|r")
+            else
+                r.name:SetText(Auction.ColorName(d.id, d.name))
+                r.price:SetText(Auction.Money(d.price))
+            end
             r.day:SetText(Pct(d.day))
             r.week:SetText(Pct(d.week))
             r.qty:SetText(tostring(d.qty))

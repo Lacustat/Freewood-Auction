@@ -1,6 +1,6 @@
 # Freewood-Auction
 
-**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.11.1 · Interface 16001 (World of Warcraft: Forever).
+**Deutsch & English · German & English.** Autor · Author: Lacustat. Version 0.12.0 · Interface 16001 (World of Warcraft: Forever).
 
 ## Inhalt · Contents
 - [Deutsch](#deutsch)
@@ -13,6 +13,7 @@
 Scannt das Auktionshaus und merkt sich Preise (Minimum, Durchschnitt) mit einem kurzen Verlauf. Die Werte fließen in den Codex und in die Kaufvorschläge des Levelplans ein.
 
 ### Funktionen
+- Ab 0.12.0: Statt „Kaufen“ steht in Märkte, Schnäppchen und „Für mich“ der Knopf „Anzeigen“. Er wechselt im offenen Auktionshaus auf den Reiter „Kaufen“ und sucht das Item mit seinem Grundnamen (findet auch Varianten wie „… des Adlers“, keine Preisgrenze); gekauft wird im Blizzard-Fenster. Vorher öffnete „Kaufen“ nur etwas, wenn es noch Angebote unter einer Preisgrenze gab, und Items mit Zufallswerten fand die Abfrage oft gar nicht. Farben: Die Qualität kommt beim Scan aus der Farbe des Item-Links; beim Anzeigen zuerst vom Spiel, dann aus dem Codex, zuletzt aus dem Scan (vorher waren ungeladene Items wie „Hurrikan“ dauerhaft weiß). Schnäppchen zeigen nur Items aus dem letzten Scan; in Märkte stehen Items, die beim letzten Scan fehlten, grau mit „nicht im letzten Scan“ (wirkt ab dem nächsten Scan). „Für mich > Berufe“: Ein halb geladener Rezept-Tooltip wird nicht mehr als „kein Skill“ gemerkt (das Rezept fehlte sonst bis zum /reload), die Liste sucht neu, wenn Daten nachkommen. `/fwauction rezepte` schreibt jedes Rezept mit Grund ins Protokoll. Test `tests/show_test.lua`. Im Spiel ungeprüft.
 - Reiter „Auktion“ mit den Unterreitern „Scan“ und „Einstellungen“ (alle Einstellungen, auch zum Handwerksgewinn, liegen dort); Scan per Knopf; die Qualitäten sind wählbar (Standard ohne Grau).
 - Preise mit 14-Tage-Verlauf und Tooltip-Zeilen.
 - Handwerksgewinn (ab 0.3.0): Fenster neben dem Berufefenster mit Gewinn „selbst gefarmt“ (Farmzeit kostenlos, Händlerware zum Händlerpreis) und „alles im AH“ (niedrigster Preis), Erlös nach AH-Gebühr oder Händlerverkauf, Vergleich mit dem Verkauf des Rohmaterials. Rezeptnamen nach Schwierigkeit gefärbt (orange, gelb, grün, grau) mit Filter „Gibt Skill“ / „Sicher Skill“; `/fwcraft probe` zeigt die Rezeptfelder des Clients. Spalte „Gewinn“ auch in den Gilden-Rezepten (Freewood-Guild ab 0.3.3).
@@ -29,6 +30,7 @@ Scannt das Auktionshaus und merkt sich Preise (Minimum, Durchschnitt) mit einem 
 - `/fwauction`: Reiter öffnen
 - `/fwauction cut <Prozent>`: AH-Gebühr (Standard 5, neutrales AH 15)
 - `/fwauction probe`: prüft, welche Auktionshaus-Funktionen der Client bietet (nichts wird gekauft)
+- `/fwauction rezepte`: jedes Rezept aus dem Scan mit Grund, warum es (nicht) unter „Für mich“ steht (Protokoll) · every recipe of the scan with the reason it is (not) under "For me" (log)
 - `/fwcraft`: Handwerksgewinn-Fenster; `/fwcraft auto`: automatisch mit dem Berufefenster öffnen ein/aus; `/fwcraft preis <Item-Link> <Kupfer>`: Händler-Einkaufspreis von Hand setzen; `/fwcraft reset`: Position zurücksetzen (das Fenster merkt sich seine Lage, ab 0.9.2)
 
 ### Installation
@@ -49,6 +51,7 @@ GPL-3.0, siehe `LICENSE`.
 Scans the auction house and remembers prices (minimum, average) with a short history. The values feed the Codex and the buying suggestions of the level plan.
 
 ### Features
+- Since 0.12.0: instead of "Buy", Markets, Bargains and "For me" have a "Show" button. With the auction house open it switches to the "Buy" tab and searches the item by its base name (also finds variants like "... of the Eagle", no price limit); you buy in the Blizzard window. Before, "Buy" only opened something if offers below a price limit were left, and items with random stats were often not found at all. Colours: the scan takes the quality from the colour of the item link; when showing, the game comes first, then the Codex, then the scan (before, unloaded items like "Hurricane" stayed white). Bargains only show items from the last scan; in Markets, items missing from the last scan are grey with "not in last scan" (from the next scan on). "For me > Professions": a half-loaded recipe tooltip is no longer remembered as "no skill" (the recipe was missing until /reload), and the list searches again when data arrives. `/fwauction rezepte` writes every recipe with its reason to the log. Test `tests/show_test.lua`. Not verified in game.
 - “Auktion” tab with the sub-tabs “Scan” and “Einstellungen” (all settings, including crafting profit, live there); scan by button; the qualities are selectable (grey excluded by default).
 - Prices with a 14-day history and tooltip lines.
 - Crafting profit (since 0.3.0): window beside the profession window with profit “self-farmed” (farming time is free, vendor goods at vendor price) and “all from AH” (lowest price), revenue after AH fee or vendor sale, comparison with selling the raw materials. Recipe names are coloured by difficulty (orange, yellow, green, grey) with a “gives skill” filter; `/fwcraft probe` prints the client’s recipe fields. A profit column also appears in the guild recipes (Freewood-Guild 0.3.3+).
@@ -65,6 +68,7 @@ Scans the auction house and remembers prices (minimum, average) with a short his
 - `/fwauction`: Reiter öffnen
 - `/fwauction cut <Prozent>`: AH-Gebühr (Standard 5, neutrales AH 15)
 - `/fwauction probe`: prüft, welche Auktionshaus-Funktionen der Client bietet (nichts wird gekauft)
+- `/fwauction rezepte`: jedes Rezept aus dem Scan mit Grund, warum es (nicht) unter „Für mich“ steht (Protokoll) · every recipe of the scan with the reason it is (not) under "For me" (log)
 - `/fwcraft`: Handwerksgewinn-Fenster; `/fwcraft auto`: automatisch mit dem Berufefenster öffnen ein/aus; `/fwcraft preis <Item-Link> <Kupfer>`: Händler-Einkaufspreis von Hand setzen; `/fwcraft reset`: resets the position (the window remembers its position since 0.9.2)
 
 ### Installation

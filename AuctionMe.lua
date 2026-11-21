@@ -348,7 +348,13 @@ function Auction.RecipeInfo(id)
         end
     end
     c = { skill = skill, prof = prof, known = isKnown == true }
-    recipeCache[id] = c
+    -- nur merken, wenn der Tooltip vollstaendig war (Skill gefunden oder schon bekannt). Ein halb geladener Tooltip
+    -- wurde frueher als "kein Skill" gemerkt, das Rezept fehlte dann bis zum /reload (0.12.0).
+    if skill or isKnown then
+        recipeCache[id] = c
+    elseif G.C_Item and G.C_Item.RequestLoadItemDataByID then
+        pcall(G.C_Item.RequestLoadItemDataByID, id)
+    end
     return c
 end
 
@@ -370,7 +376,7 @@ function Auction.MeSearchRecipes()
             local price = Price(id)
             if price and price > 0 then
                 local rec = Auction.RecipeInfo(id)
-                if not rec then noTip = noTip + 1
+                if not rec or (not rec.skill and not rec.known) then noTip = noTip + 1
                 elseif not rec.known and rec.skill then
                     for _, p in ipairs(profs) do
                         if SameProf(p.name, rec.prof) and rec.skill <= p.rank + (m.ahead or 25) then
@@ -500,9 +506,9 @@ function Auction.BuildMePage(parent)
         r.tint = r:CreateTexture(nil, "BACKGROUND")
         r.tint:SetAllPoints(r)
         r.tint:Hide()
-        r.buy = UI.CreateButton(r, L.DEAL_BUY, 60, 18, function()
+        r.buy = UI.CreateButton(r, L.DEAL_SHOW, 60, 18, function()
             local d = r.data
-            if d and d.price and Auction.BuyDeal then Auction.BuyDeal({ id = d.id, ah = d.price, ref = math.floor(d.price * 1.1), noProfit = true }, 0) end
+            if d and Auction.ShowInAH then Auction.ShowInAH(d.id) end
         end)
         r.buy:SetPoint("RIGHT", r, "RIGHT", -2, 0)
         r.value = UI.CreateLabel(r, "", { size = 11, justify = "RIGHT" }); r.value:SetPoint("RIGHT", r.buy, "LEFT", -6, 0); r.value:SetWidth(96)
@@ -728,7 +734,7 @@ function Auction.BuildMePage(parent)
     for _, e in ipairs({ "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }) do pcall(ev.RegisterEvent, ev, e) end
     ev:SetScript("OnEvent", function()
         -- nur nachladen, solange bei der letzten Suche noch Items fehlten (sonst springt die Liste bei jedem Fremd-Ereignis)
-        if searched and page:IsVisible() and (extra.loading or 0) > 0 and retries < 12 then dirty, dirtyAt = true, Now() end
+        if searched and page:IsVisible() and ((extra.loading or 0) > 0 or (extra.noTip or 0) > 0) and retries < 12 then dirty, dirtyAt = true, Now() end
     end)
     page:SetScript("OnUpdate", function()
         if dirty and Now() - dirtyAt > 1.5 then page.Search() end
@@ -770,10 +776,61 @@ function Auction.CharProbe()
     if r == 0 then Log("Kein Rezept mit lesbarem Tooltip gefunden") end
 end
 
+-- /fwauction rezepte (0.12.0): jedes Rezept aus den Scandaten mit Grund, warum es (nicht) unter "Fuer mich" steht.
+-- Rueckgabe: Liste { id, name, reason, skill, prof } ; reason: "ok" | "notip" | "known" | "prof" | "high" | "noprice"
+function Auction.RecipeDiag()
+    local m = MeDB()
+    local profs = Auction.MyProfessions()
+    local out = {}
+    for id in pairs(Auction.Realm().items) do
+        if Auction.ItemClassOf(id) == 9 then
+            local price = Price(id)
+            local rec = Auction.RecipeInfo(id)
+            local reason
+            if not (price and price > 0) then reason = "noprice"
+            elseif not rec or (not rec.skill and not rec.known) then reason = "notip"
+            elseif rec.known then reason = "known"
+            else
+                reason = "prof"
+                for _, p in ipairs(profs) do
+                    if SameProf(p.name, rec.prof) then
+                        reason = (rec.skill <= p.rank + (m.ahead or 25)) and "ok" or "high"
+                        break
+                    end
+                end
+            end
+            out[#out + 1] = { id = id, name = Auction.ItemName(id), reason = reason, skill = rec and rec.skill, prof = rec and rec.prof }
+        end
+    end
+    table.sort(out, function(a, b) if a.reason ~= b.reason then return a.reason < b.reason end return a.id < b.id end)
+    return out, profs
+end
+
+function Auction.RecipeProbe()
+    local list, profs = Auction.RecipeDiag()
+    local m = MeDB()
+    local pl = {}
+    for _, p in ipairs(profs) do pl[#pl + 1] = p.name .. " " .. p.rank end
+    Log(string.format("--- Rezepte im Scan: %d, Berufe: %s, Vorlauf +%d ---", #list, table.concat(pl, ", "), m.ahead or 25))
+    local count = {}
+    for _, e in ipairs(list) do
+        count[e.reason] = (count[e.reason] or 0) + 1
+        Log(string.format("Rezept %d (%s): %s, Beruf %s, Skill %s", e.id, tostring(e.name), e.reason, tostring(e.prof), tostring(e.skill)))
+    end
+    local parts = {}
+    for _, k in ipairs({ "ok", "high", "prof", "known", "notip", "noprice" }) do parts[#parts + 1] = k .. " " .. (count[k] or 0) end
+    local sum = table.concat(parts, ", ")
+    Log("Summe: " .. sum)
+    return sum
+end
+
 local prevSlash = G.SlashCmdList and G.SlashCmdList["FREEWOODAUCTION"]
 G.SlashCmdList = G.SlashCmdList or {}
 G.SlashCmdList["FREEWOODAUCTION"] = function(msg)
-    if string.lower(tostring(msg or "")) == "charprobe" then
+    if string.lower(tostring(msg or "")) == "rezepte" then
+        local sum = Auction.RecipeProbe()
+        FW:Print(string.format(FW.L.ME_RECIPE_PROBE, sum))
+    elseif string.lower(tostring(msg or "")) == "charprobe" then
         Auction.CharProbe()
         FW:Print("Charakter-Test steht im Protokoll (nach /reload in SavedVariables).")
     elseif prevSlash then

@@ -21,20 +21,40 @@ local function Num(v)
     return nil
 end
 
--- Qualitaet 0..7: erst was uebergeben wurde (z. B. aus den Taschen), dann der Scan, dann das Spiel
+-- Qualitaet aus der Farbe eines Item-Links ("|cffa335ee|Hitem:..."): auch fuer Items, die das Spiel noch nicht geladen hat
+local HEX_QUAL = {}
+for q, hex in pairs(QUAL_HEX) do HEX_QUAL[string.lower(hex)] = q end
+function Auction.QualityFromLink(link)
+    if type(link) ~= "string" or IsSecret(link) then return nil end
+    local hex = string.match(link, "|c(%x%x%x%x%x%x%x%x)")
+    if not hex then return nil end
+    return HEX_QUAL[string.lower(hex)]
+end
+
+-- Qualitaet 0..7 (seit 0.12.0 in dieser Reihenfolge): uebergebener Wert, das Spiel (nur wenn das Item geladen ist),
+-- das Item-Gedaechtnis des Codex, der Scan. Vorher kam der Scan zuerst; der lieferte fuer ungeladene Items oft "weiss"
+-- und ueberdeckte danach die richtige Farbe (z. B. Hurrikan weiss statt lila).
+local requested = {}
 function Auction.ItemQuality(id, hint)
     local q = Num(hint)
     if q then return q end
+    local fn = (G.C_Item and G.C_Item.GetItemInfo) or G.GetItemInfo
+    if fn then
+        local ok3, name, _, v = pcall(fn, id)
+        if ok3 and type(name) == "string" and Num(v) then return v end
+    end
+    local C = FW.Codex
+    if C and C.db and C.db.iq and Num(C.db.iq[id]) then return C.db.iq[id] end
     local ok, realm = pcall(Auction.Realm)
-    if ok and realm and realm.qual and Num(realm.qual[id]) then return realm.qual[id] end
+    local scanQ = ok and realm and realm.qual and Num(realm.qual[id]) or nil
+    if not requested[id] and G.C_Item and G.C_Item.RequestLoadItemDataByID then
+        requested[id] = true
+        pcall(G.C_Item.RequestLoadItemDataByID, id)
+    end
+    if scanQ then return scanQ end
     if G.C_Item and G.C_Item.GetItemQualityByID then
         local ok2, v = pcall(G.C_Item.GetItemQualityByID, id)
         if ok2 and Num(v) then return v end
-    end
-    local fn = (G.C_Item and G.C_Item.GetItemInfo) or G.GetItemInfo
-    if fn then
-        local ok3, _, _, v = pcall(fn, id)
-        if ok3 and Num(v) then return v end
     end
     return nil
 end
@@ -136,4 +156,70 @@ do
         end)
         tt:HookScript("OnHide", function() Auction.tipOwner = nil end)
     end
+end
+
+------------------------------------------------------------------------
+-- Letzter Scan (seit 0.12.0): war ein Item beim letzten Scan im Angebot?
+------------------------------------------------------------------------
+
+-- true / false; nil, wenn es noch keinen Scan mit dieser Angabe gibt (Daten von vor 0.12.0)
+function Auction.InLastScan(id)
+    local ok, r = pcall(Auction.Realm)
+    if not ok or not r or not r.scanID or type(r.seen) ~= "table" then return nil end
+    return r.seen[id] == r.scanID
+end
+
+------------------------------------------------------------------------
+-- Anzeigen im Blizzard-Auktionshaus (seit 0.12.0, ersetzt "Kaufen")
+-- Wechselt auf den Reiter "Kaufen" und sucht das Item mit seinem Namen (wie von Hand eingetippt): findet auch
+-- Varianten ("... des Adlers"), keine Preisgrenze. Gekauft wird im Blizzard-Fenster.
+------------------------------------------------------------------------
+
+-- Grundname zum Suchen (ohne Zufallswerte), sonst der gespeicherte Name
+function Auction.SearchName(id)
+    if G.C_Item and G.C_Item.GetItemNameByID then
+        local ok, n = pcall(G.C_Item.GetItemNameByID, id)
+        if ok and type(n) == "string" and n ~= "" and not IsSecret(n) then return n end
+    end
+    local fn = (G.C_Item and G.C_Item.GetItemInfo) or G.GetItemInfo
+    if fn then
+        local ok, n = pcall(fn, id)
+        if ok and type(n) == "string" and n ~= "" and not IsSecret(n) then return n end
+    end
+    return Auction.ItemName and Auction.ItemName(id) or nil
+end
+
+-- Rueckgabe: true, Weg ("searchbar" | "browse") oder false, Grund
+function Auction.ShowInAH(id)
+    local L = FW.L
+    local function Say(t) if t then FW:Print(t) end end
+    if not (Auction.IsOpen and Auction.IsOpen()) then Say(L.TRADE_CLOSED) return false, "closed" end
+    local name = Auction.SearchName(id)
+    if not name then Say(L.SHOW_NO_NAME) return false, "noname" end
+    local root = G.AuctionHouseFrame
+    if root then
+        -- Reiter "Kaufen"
+        local mode = G.AuctionHouseFrameDisplayMode and G.AuctionHouseFrameDisplayMode.Buy
+        if mode and root.SetDisplayMode then pcall(root.SetDisplayMode, root, mode) end
+        local bar = root.SearchBar
+        if bar and bar.SetSearchText and bar.StartSearch then
+            local ok1 = pcall(bar.SetSearchText, bar, name)
+            local ok2 = ok1 and pcall(bar.StartSearch, bar)
+            if ok2 then
+                Say(string.format(L.SHOW_DONE, name))
+                return true, "searchbar"
+            end
+        end
+    end
+    -- Ersatz: Suchanfrage direkt (die Blizzard-Liste zeigt das Ergebnis, wenn sie offen ist)
+    local AH = G.C_AuctionHouse
+    if AH and AH.SendBrowseQuery then
+        local ok = pcall(AH.SendBrowseQuery, { searchString = name, sorts = {}, filters = {} })
+        if ok then
+            Say(string.format(L.SHOW_DONE, name))
+            return true, "browse"
+        end
+    end
+    Say(string.format(L.TRADE_API_MISSING, "AuctionHouseFrame.SearchBar"))
+    return false, "api"
 end
