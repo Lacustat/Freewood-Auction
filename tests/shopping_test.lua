@@ -161,12 +161,12 @@ Auction.BuildMarketPage = function(parent, o) mopts = o return setmetatable({}, 
 created[1].frame:Hide()
 created[2].frame:Show()
 assert(mopts and mopts.compact and mopts.sideOutside == AuctionHouseFrame, "Maerkte: schmal, Seitenleiste aussen")
-assert(portrait.shown == false, "Portraet verborgen")
+assert(portrait.shown ~= false, "0.14.0: Portraet bleibt sichtbar")
+assert(Auction.AHTabs.TOP == -60, "Inhalt unter dem Portraet")
 created[2].frame:Hide()
-created[2].frame.scripts.OnHide(created[2].frame)
-assert(portrait.shown == true, "Portraet wieder da")
 print("shopping_test: ok")
 
+buttons_made, boxes_made = {}, {}
 -- Seite bauen (Attrappen): Liste anlegen, Eintrag hinzufuegen, in Scan-Daten suchen
 local function W()
     local o = setmetatable({ shown = true }, M)
@@ -183,9 +183,9 @@ local function W()
     return o
 end
 FW.UI = setmetatable({
-    CreatePanel = function() return W() end,
+    CreatePanel = function() local b = W() boxes_made[#boxes_made + 1] = b return b end,
     CreateLabel = function() local l = W() l.SetText = function(s, x) s.text = x end return l end,
-    CreateButton = function(_, t, _, _, fn) local b = W() b.onClick = fn b.SetLabel = function(s, x) s.labelText = x end
+    CreateButton = function(_, t, _, _, fn) local b = W() b.onClick = fn b.label0 = t buttons_made[#buttons_made + 1] = b b.SetLabel = function(s, x) s.labelText = x end
         b.SetStyle = function(s, x) s.style = x end
         b.GetScript = function(s, k) return k == "OnClick" and (s.scripts and s.scripts.OnClick or s.onClick) end
         return b end,
@@ -202,4 +202,28 @@ local page = Auction.BuildShoppingPage(W())
 page.Refresh()
 S.Select("Stoff")
 page.Refresh()
+-- 0.14.0: Aufbau mit Listenmenue oben, Eintraegen links, Bearbeitungsfeld nur bei Bedarf
+local nLists = #S.Lists()
+local function Btn(label) for _, b in ipairs(buttons_made) do if b.label0 == label then return b end end end
+local bNew = Btn("SHOP_NEW")
+bNew.scripts.OnClick(bNew)                       -- Namensmodus
+local nb = boxes_made[1]
+nb:SetText("Kraeuter")
+nb.onEnter()
+assert(#S.Lists() == nLists + 1 and S.Selected().name == "Kraeuter", "Neu ueber Namensfeld")
+local bRen = Btn("SHOP_RENAME")
+bRen.scripts.OnClick(bRen)
+nb:SetText("Kraeuter 2")
+nb.onEnter()
+assert(S.Selected().name == "Kraeuter 2", "Umbenennen")
+local add = Btn("SHOP_ADD_ENTRY")
+add.scripts.OnClick(add)
+local termBox = boxes_made[4]
+termBox:SetText("Friedensblume")
+local save = Btn("SHOP_ADD")
+save.scripts.OnClick(save)
+assert(#S.Selected().items == 1 and S.Selected().items[1].term == "Friedensblume", "Eintrag ueber Bearbeitungsfeld")
+local del = Btn("SHOP_DELETE")
+del.scripts.OnClick(del) del.scripts.OnClick(del)
+assert(#S.Lists() == nLists and not S.Find("Kraeuter 2"), "Loeschen mit Rueckfrage")
 print("shopping page: ok")

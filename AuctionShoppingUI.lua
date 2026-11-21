@@ -1,9 +1,10 @@
 -- Freewood-Auction: Seite "Einkaufsliste" (seit 0.13.0), im Freewood-Fenster und als Reiter im Auktionshaus
 --
--- Aufbau: links die Listen (neu, umbenennen, loeschen), rechts oben die Eingabe eines Eintrags (Suchbegriff oder
--- Shift-Klick auf ein Item, genauer Name, Hoechstpreis, Stufe von/bis, Mindestqualitaet), darunter die Eintraege der
--- Liste (Klick = bearbeiten, X = entfernen), unten die Ergebnisse ("Liste durchsuchen": live im offenen Auktionshaus,
--- sonst aus den Scan-Daten).
+-- Aufbau seit 0.14.0: oben die Listenwahl als Aufklappmenue mit Neu / Umbenennen / Loeschen und "Liste durchsuchen"
+-- (live im offenen Auktionshaus, sonst aus den Scan-Daten). Links die Eintraege der Liste (Klick = bearbeiten,
+-- X beim Drueberfahren = entfernen), darunter nur bei Bedarf das Bearbeitungsfeld (Suchbegriff oder Shift-Klick auf
+-- ein Item, genauer Name, Hoechstpreis, Stufe von/bis, Mindestqualitaet). Rechts breit die Ergebnisse; Klick auf eine
+-- Zeile oder "Anzeigen" zeigt das Item im Auktionshaus.
 
 local ADDON, NS = ...
 
@@ -17,7 +18,8 @@ local G = _G
 local UI = FW.UI
 local Shop = Auction.Shop
 
-local LIST_W = 196
+local LIST_W = 270
+local EDIT_H = 128
 local ROW_H = 20
 local QUALS = { nil, 0, 1, 2, 3, 4 }
 
@@ -67,103 +69,150 @@ function Auction.BuildShoppingPage(parent)
     HookLinks()
 
     ------------------------------------------------------------------
-    -- Links: Listen
+    -- Oben: Listenwahl (Aufklappmenue), Neu / Umbenennen / Loeschen, Durchsuchen (0.14.0)
     ------------------------------------------------------------------
-    local left = CreateFrame("Frame", nil, page)
-    left:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
-    left:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
-    left:SetWidth(LIST_W)
-    local lh = UI.CreateLabel(left, L.SHOP_LISTS, { size = 13, color = "gold" })
-    lh:SetPoint("TOPLEFT", left, "TOPLEFT", 0, 0)
-    local nameBox = Edit(left, LIST_W, 22)
-    nameBox:SetPoint("TOPLEFT", left, "TOPLEFT", 0, -20)
-    -- Knoepfe passend zur Beschriftung (vorher zu schmal fuer "Umbenennen", 0.13.1)
-    local bNew = UI.CreateButton(left, L.SHOP_NEW, 44, 20, nil)
-    bNew:SetPoint("TOPLEFT", nameBox, "BOTTOMLEFT", 0, -4)
-    local bRen = UI.CreateButton(left, L.SHOP_RENAME, 88, 20, nil)
+    local top = CreateFrame("Frame", nil, page)
+    top:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+    top:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+    top:SetHeight(26)
+    local listLabel = UI.CreateLabel(top, L.SHOP_LIST_LABEL, { size = 13, color = "gold" })
+    listLabel:SetPoint("LEFT", top, "LEFT", 0, 0)
+    local listDD = UI.CreateDropdown(top, 220, 24, {
+        getOptions = function()
+            local o = {}
+            for _, l in ipairs(Shop.Lists()) do o[#o + 1] = { value = l.name, text = string.format("%s (%d)", l.name, #l.items) } end
+            return o
+        end,
+        textOf = function(v)
+            local l = Shop.Find(v)
+            return l and string.format("%s (%d)", l.name, #l.items) or tostring(v)
+        end,
+        onChange = function(v) if v then Shop.Select(v) end end,
+    })
+    listDD:SetPoint("LEFT", listLabel, "RIGHT", 8, 0)
+    -- Namensfeld fuer Neu / Umbenennen liegt an derselben Stelle wie das Menue
+    local nameBox = Edit(top, 220, 24)
+    nameBox:SetPoint("LEFT", listLabel, "RIGHT", 8, 0)
+    nameBox:Hide()
+    local nameHint = UI.CreateLabel(nameBox, L.SHOP_NAME_HINT, { size = 11, color = "textDim" })
+    nameHint:SetPoint("LEFT", nameBox, "LEFT", 8, 0)
+    nameBox.edit:HookScript("OnTextChanged", function() if nameBox:GetText() == "" then nameHint:Show() else nameHint:Hide() end end)
+    local bNew = UI.CreateButton(top, L.SHOP_NEW, 50, 22, nil)
+    bNew:SetPoint("LEFT", listDD, "RIGHT", 8, 0)
+    local bRen = UI.CreateButton(top, L.SHOP_RENAME, 96, 22, nil)
     bRen:SetPoint("LEFT", bNew, "RIGHT", 4, 0)
-    local bDel = UI.CreateButton(left, L.SHOP_DELETE, 56, 20, nil)
+    local bDel = UI.CreateButton(top, L.SHOP_DELETE, 64, 22, nil)
     bDel:SetPoint("LEFT", bRen, "RIGHT", 4, 0)
-    for _, b in ipairs({ bNew, bRen, bDel }) do
+    local bSearch = UI.CreateButton(top, L.SHOP_SEARCH, 160, 24, nil, "primary")
+    bSearch:SetPoint("RIGHT", top, "RIGHT", 0, 0)
+    for _, b in ipairs({ bNew, bRen, bDel, bSearch }) do
         if b.label and b.label.GetStringWidth then
-            local w = math.ceil((b.label:GetStringWidth() or 0) + 14)
+            local w = math.ceil((b.label:GetStringWidth() or 0) + 16)
             if w > (tonumber(b:GetWidth()) or 0) then b:SetWidth(w) end
         end
     end
-    local listScroll = UI.CreateScrollFrame(left)
-    listScroll:SetPoint("TOPLEFT", bNew, "BOTTOMLEFT", 0, -8)
-    listScroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", 0, 0)
-    local listButtons = {}
 
     ------------------------------------------------------------------
-    -- Rechts oben: Eintrag
+    -- Links: Eintraege der Liste, darunter bei Bedarf das Bearbeitungsfeld
     ------------------------------------------------------------------
-    local right = CreateFrame("Frame", nil, page)
-    right:SetPoint("TOPLEFT", left, "TOPRIGHT", 14, 0)
-    right:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
-    local title = UI.CreateLabel(right, "", { size = 13, color = "gold" })
-    title:SetPoint("TOPLEFT", right, "TOPLEFT", 0, 0)
-    title:SetPoint("RIGHT", right, "RIGHT", 0, 0)
-    title:SetWordWrap(false)
+    local left = CreateFrame("Frame", nil, page)
+    left:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, -10)
+    left:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
+    left:SetWidth(LIST_W)
+    local leftBg = UI.CreatePanel(left, "card", "bronze")
+    leftBg:SetAllPoints(left)
+    local title = UI.CreateLabel(left, "", { size = 12, color = "gold" })
+    title:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -8)
+    local bAddEntry = UI.CreateButton(left, L.SHOP_ADD_ENTRY, 90, 20, nil, "primary")
+    bAddEntry:SetPoint("TOPRIGHT", left, "TOPRIGHT", -6, -5)
+    local emptyHint = UI.CreateLabel(left, L.SHOP_ENTRIES_EMPTY, { size = 11, color = "textDim" })
+    emptyHint:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -34)
+    emptyHint:SetPoint("RIGHT", left, "RIGHT", -8, 0)
+    local entryScroll = UI.CreateScrollFrame(left)
+    entryScroll:SetPoint("TOPLEFT", left, "TOPLEFT", 4, -30)
+    entryScroll:SetPoint("RIGHT", left, "RIGHT", -4, 0)
+    local entryRows = {}
 
-    local term = Edit(right, 200, 22)
-    term:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -20)
-    term:SetPoint("RIGHT", right, "RIGHT", -110, 0)
+    -- Bearbeitungsfeld (nur sichtbar bei "+ Eintrag" oder Klick auf eine Zeile)
+    local editor = CreateFrame("Frame", nil, left)
+    editor:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 6, 6)
+    editor:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -6, 6)
+    editor:SetHeight(EDIT_H)
+    local edBg = UI.CreatePanel(editor, "bgDeep", "gold")
+    edBg:SetAllPoints(editor)
+    editor:Hide()
+    local edTitle = UI.CreateLabel(editor, "", { size = 12, color = "gold" })
+    edTitle:SetPoint("TOPLEFT", editor, "TOPLEFT", 8, -6)
+
+    local term = Edit(editor, 200, 22)
+    term:SetPoint("TOPLEFT", editor, "TOPLEFT", 8, -24)
+    term:SetPoint("RIGHT", editor, "RIGHT", -8, 0)
     term.edit:SetScript("OnEditFocusGained", function() activeTerm = term end)
     term.edit:SetScript("OnTextChanged", function(_, user) if user then term.exactFromLink = nil end end)
     local termHint = UI.CreateLabel(term, L.SHOP_TERM_HINT, { size = 11, color = "textDim" })
     termHint:SetPoint("LEFT", term, "LEFT", 8, 0)
+    termHint:SetPoint("RIGHT", term, "RIGHT", -8, 0)
+    termHint:SetWordWrap(false)
     term.edit:HookScript("OnTextChanged", function() if term:GetText() == "" then termHint:Show() else termHint:Hide() end end)
-    local bAdd = UI.CreateButton(right, L.SHOP_ADD, 104, 22, nil, "primary")
-    bAdd:SetPoint("LEFT", term, "RIGHT", 6, 0)
 
-    local exact = UI.CreateCheckbox(right, L.SHOP_EXACT, function() return right.exact == true end, function(v) right.exact = v and true or false end)
+    local exact = UI.CreateCheckbox(editor, L.SHOP_EXACT, function() return editor.exact == true end, function(v) editor.exact = v and true or false end)
     exact:SetPoint("TOPLEFT", term, "BOTTOMLEFT", 0, -6)
-    exact:SetWidth(120)
-    local maxLabel = UI.CreateLabel(right, L.SHOP_MAX, { size = 12 })
-    maxLabel:SetPoint("LEFT", exact, "RIGHT", 6, 0)
-    local maxBox = Edit(right, 90, 22)
-    maxBox:SetPoint("LEFT", maxLabel, "RIGHT", 6, 0)
-    local lvlLabel = UI.CreateLabel(right, L.SHOP_LEVEL, { size = 12 })
-    lvlLabel:SetPoint("LEFT", maxBox, "RIGHT", 12, 0)
-    local lvlMin = Edit(right, 34, 22)
+    exact:SetWidth(112)
+    local maxBox = Edit(editor, 80, 22)
+    maxBox:SetPoint("TOPRIGHT", term, "BOTTOMRIGHT", 0, -6)
+    local maxLabel = UI.CreateLabel(editor, L.SHOP_MAX, { size = 12 })
+    maxLabel:SetPoint("RIGHT", maxBox, "LEFT", -6, 0)
+
+    local lvlLabel = UI.CreateLabel(editor, L.SHOP_LEVEL, { size = 12 })
+    lvlLabel:SetPoint("TOPLEFT", exact, "BOTTOMLEFT", 2, -12)
+    local lvlMin = Edit(editor, 34, 22)
     lvlMin:SetPoint("LEFT", lvlLabel, "RIGHT", 6, 0)
     lvlMin.edit:SetNumeric(true) lvlMin.edit:SetMaxLetters(2)
-    local lvlMax = Edit(right, 34, 22)
+    local lvlMax = Edit(editor, 34, 22)
     lvlMax:SetPoint("LEFT", lvlMin, "RIGHT", 4, 0)
     lvlMax.edit:SetNumeric(true) lvlMax.edit:SetMaxLetters(2)
-    local qualDD = UI.CreateDropdown(right, 110, 22, {
+    local qualDD = UI.CreateDropdown(editor, 116, 22, {
         getOptions = function()
             local o = {}
             for i = 1, 6 do o[#o + 1] = { value = QUALS[i] or -1, text = QualText(QUALS[i]) } end
             return o
         end,
         textOf = function(v) return QualText(v ~= -1 and v or nil) end,
-        onChange = function(v) right.minQuality = (v ~= -1) and v or nil end,
+        onChange = function(v) editor.minQuality = (v ~= -1) and v or nil end,
     })
-    qualDD:SetPoint("LEFT", lvlMax, "RIGHT", 10, 0)
+    qualDD:SetPoint("RIGHT", maxBox, "RIGHT", 0, 0)
+    qualDD:SetPoint("TOP", lvlMin, "TOP", 0, 0)
     qualDD:SetValue(-1)
 
-    ------------------------------------------------------------------
-    -- Rechts Mitte: Eintraege der Liste
-    ------------------------------------------------------------------
-    local entryScroll = UI.CreateScrollFrame(right)
-    entryScroll:SetPoint("TOPLEFT", exact, "BOTTOMLEFT", 0, -6)
-    entryScroll:SetPoint("RIGHT", right, "RIGHT", 0, 0)
-    entryScroll:SetHeight(ROW_H * 4 + 4)
-    local entryRows = {}
+    local bAdd = UI.CreateButton(editor, L.SHOP_ADD, 100, 22, nil, "primary")
+    bAdd:SetPoint("BOTTOMRIGHT", editor, "BOTTOMRIGHT", -8, 8)
+    local bCancel = UI.CreateButton(editor, L.SHOP_CANCEL_EDIT, 90, 22, nil)
+    bCancel:SetPoint("RIGHT", bAdd, "LEFT", -6, 0)
+
+    local function Layout()
+        entryScroll:ClearAllPoints()
+        entryScroll:SetPoint("TOPLEFT", left, "TOPLEFT", 4, -30)
+        if editor:IsShown() then
+            entryScroll:SetPoint("BOTTOMRIGHT", editor, "TOPRIGHT", 2, 6)
+        else
+            entryScroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -4, 4)
+        end
+    end
 
     ------------------------------------------------------------------
-    -- Rechts unten: Suchen und Ergebnisse
+    -- Rechts: Ergebnisse
     ------------------------------------------------------------------
-    local bSearch = UI.CreateButton(right, L.SHOP_SEARCH, 150, 24, nil, "primary")
-    bSearch:SetPoint("TOPLEFT", entryScroll, "BOTTOMLEFT", 0, -8)
+    local right = CreateFrame("Frame", nil, page)
+    right:SetPoint("TOPLEFT", left, "TOPRIGHT", 12, 0)
+    right:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+    local resTitle = UI.CreateLabel(right, L.SHOP_RESULTS, { size = 12, color = "gold" })
+    resTitle:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -8)
     local status = UI.CreateLabel(right, "", { size = 11, color = "textDim" })
-    status:SetPoint("LEFT", bSearch, "RIGHT", 10, 0)
+    status:SetPoint("LEFT", resTitle, "RIGHT", 10, 0)
     status:SetPoint("RIGHT", right, "RIGHT", 0, 0)
     status:SetWordWrap(false)
     local head = CreateFrame("Frame", nil, right)
-    head:SetPoint("TOPLEFT", bSearch, "BOTTOMLEFT", 0, -6)
+    head:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -30)
     head:SetPoint("RIGHT", right, "RIGHT", 0, 0)
     head:SetHeight(16)
     local function HeadLabel(text, x, w, justify)
@@ -192,34 +241,49 @@ function Auction.BuildShoppingPage(parent)
         editIndex = nil
         term:SetText("")
         term.exactFromLink = nil
-        right.exact = false
+        editor.exact = false
         exact:Refresh()
         maxBox:SetText("")
         lvlMin:SetText("") lvlMax:SetText("")
-        right.minQuality = nil
+        editor.minQuality = nil
         qualDD:SetValue(-1)
         bAdd:SetLabel(L.SHOP_ADD)
+        edTitle:SetText(L.SHOP_EDIT_NEW)
+    end
+
+    local function CloseEditor()
+        ClearForm()
+        editor:Hide()
+        if term.edit:HasFocus() then term.edit:ClearFocus() end
+        Layout()
+    end
+
+    local function OpenEditor()
+        editor:Show()
+        Layout()
     end
 
     local function FillForm(e, i)
         editIndex = i
         term:SetText(e.term)
-        right.exact = e.exact and true or false
+        editor.exact = e.exact and true or false
         exact:Refresh()
         maxBox:SetText(Shop.MoneyText(e.maxPrice))
         lvlMin:SetText(e.minLevel and tostring(e.minLevel) or "")
         lvlMax:SetText(e.maxLevel and tostring(e.maxLevel) or "")
-        right.minQuality = e.minQuality
+        editor.minQuality = e.minQuality
         qualDD:SetValue(e.minQuality or -1)
         bAdd:SetLabel(L.SHOP_SAVE)
+        edTitle:SetText(L.SHOP_EDIT_OLD)
+        OpenEditor()
     end
 
     local function FormEntry()
         local t, linkExact, id = Shop.TermFromText(term:GetText())
         if t == "" then return nil end
-        local e = { term = t, exact = (right.exact or linkExact or term.exactFromLink) and true or false, itemID = id,
+        local e = { term = t, exact = (editor.exact or linkExact or term.exactFromLink) and true or false, itemID = id,
             maxPrice = Shop.ParseMoney(maxBox:GetText()), minLevel = tonumber(lvlMin:GetText()),
-            maxLevel = tonumber(lvlMax:GetText()), minQuality = right.minQuality }
+            maxLevel = tonumber(lvlMax:GetText()), minQuality = editor.minQuality }
         return e
     end
 
@@ -265,6 +329,16 @@ function Auction.BuildShoppingPage(parent)
             end
         end)
         r:SetScript("OnLeave", function() if G.GameTooltip then G.GameTooltip:Hide() end end)
+        -- Klick auf die Zeile zeigt das Item wie "Anzeigen" (0.14.0)
+        r:SetScript("OnMouseUp", function(self, button)
+            if button == "LeftButton" and self.data and Auction.ShowInAH then Auction.ShowInAH(self.data.id) end
+        end)
+        r.hl = r:CreateTexture(nil, "BACKGROUND")
+        r.hl:SetAllPoints(r)
+        r.hl:SetColorTexture(1, 0.82, 0, 0.08)
+        r.hl:Hide()
+        r:HookScript("OnEnter", function(self) self.hl:Show() end)
+        r:HookScript("OnLeave", function(self) self.hl:Hide() end)
         resRows[i] = r
         return r
     end
@@ -295,20 +369,36 @@ function Auction.BuildShoppingPage(parent)
                 r:SetPoint("RIGHT", entryScroll, "RIGHT", -14, 0)
                 r.bg = r:CreateTexture(nil, "BACKGROUND")
                 r.bg:SetAllPoints(r)
-                r.bg:SetColorTexture(1, 0.82, 0, 0.08)
+                r.bg:SetColorTexture(1, 0.82, 0, 0.12)
+                r.hl = r:CreateTexture(nil, "BACKGROUND")
+                r.hl:SetAllPoints(r)
+                r.hl:SetColorTexture(1, 1, 1, 0.05)
+                r.hl:Hide()
                 r.del = UI.CreateButton(r, "X", 20, 18, function()
                     local l = Shop.Selected()
-                    if l and r.index then Shop.RemoveItem(l.name, r.index) if editIndex == r.index then ClearForm() end end
+                    if l and r.index then
+                        local wasEdit = editIndex == r.index
+                        Shop.RemoveItem(l.name, r.index)
+                        if wasEdit then CloseEditor() end
+                    end
                 end, "danger")
                 r.del:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+                r.del:Hide()
+                -- X nur beim Drueberfahren
+                local function Over() return (r.IsMouseOver and r:IsMouseOver()) or (r.del.IsMouseOver and r.del:IsMouseOver()) end
+                r:SetScript("OnEnter", function() r.hl:Show() r.del:Show() end)
+                r:SetScript("OnLeave", function() if not Over() then r.hl:Hide() r.del:Hide() end end)
+                if r.del.HookScript then
+                    r.del:HookScript("OnLeave", function() if not Over() then r.hl:Hide() r.del:Hide() end end)
+                end
                 r.text = UI.CreateLabel(r, "", { size = 12 })
                 r.text:SetPoint("LEFT", r, "LEFT", 4, 0)
-                r.text:SetPoint("RIGHT", r.del, "LEFT", -4, 0)
+                r.text:SetPoint("RIGHT", r, "RIGHT", -24, 0)
                 r.text:SetWordWrap(false)
                 r:SetScript("OnClick", function(self)
                     local l = Shop.Selected()
                     local en = l and l.items[self.index]
-                    if en then FillForm(en, self.index) end
+                    if en then FillForm(en, self.index) FillEntries(l) end
                 end)
                 entryRows[i] = r
             end
@@ -319,32 +409,55 @@ function Auction.BuildShoppingPage(parent)
         end
         for i = #items + 1, #entryRows do entryRows[i]:Hide() end
         entryScroll:SetContentHeight(math.max(1, #items) * ROW_H + 4)
+        if list and #items == 0 then emptyHint:Show() else emptyHint:Hide() end
+    end
+
+    -- Namensmodus fuer Neu / Umbenennen: Feld statt Menue, Knoepfe werden zu OK / Abbrechen
+    local nameMode       -- nil | "new" | "rename"
+    local delArmed
+
+    local function SetNameMode(mode)
+        nameMode = mode
+        if mode then
+            listDD:Hide()
+            nameBox:Show()
+            local sel = Shop.Selected()
+            nameBox:SetText(mode == "rename" and sel and sel.name or "")
+            nameBox.edit:SetFocus()
+            bNew:SetLabel(L.SHOP_OK)
+            bNew:SetStyle("primary")
+            bRen:SetLabel(L.SHOP_CANCEL_EDIT)
+            bDel:Hide()
+        else
+            nameBox:Hide()
+            if nameBox.edit:HasFocus() then nameBox.edit:ClearFocus() end
+            listDD:Show()
+            bNew:SetLabel(L.SHOP_NEW)
+            bNew:SetStyle("default")
+            bRen:SetLabel(L.SHOP_RENAME)
+            bDel:Show()
+        end
     end
 
     function page.Refresh()
-        local lists = Shop.Lists()
         local sel = Shop.Selected()
-        for i, l in ipairs(lists) do
-            local b = listButtons[i]
-            if not b then
-                b = UI.CreateButton(listScroll.child, "", LIST_W - 16, 22, function(self)
-                    if self.listName then Shop.Select(self.listName) ClearForm() results = {} FillResults() end
-                end)
-                b:SetPoint("TOPLEFT", listScroll.child, "TOPLEFT", 0, -(i - 1) * 24)
-                listButtons[i] = b
-            end
-            b.listName = l.name
-            b:SetLabel(string.format("%s (%d)", l.name, #l.items))
-            b:SetStyle(sel and sel.name == l.name and "primary" or "default")
-            b:Show()
-        end
-        for i = #lists + 1, #listButtons do listButtons[i]:Hide() end
-        listScroll:SetContentHeight(#lists * 24 + 4)
         if sel then
-            title:SetText(string.format(L.SHOP_ENTRIES, sel.name))
-            if not nameBox.edit:HasFocus() then nameBox:SetText(sel.name) end
+            listDD:SetValue(sel.name)
+            title:SetText(string.format(L.SHOP_ENTRIES, #sel.items))
+            bAddEntry:Show()
         else
-            title:SetText(L.SHOP_NO_LIST)
+            listDD:SetValue(nil)
+            listDD:SetLabel(L.SHOP_NO_LIST)
+            title:SetText("")
+            bAddEntry:Hide()
+            if editor:IsShown() then CloseEditor() end
+        end
+        bRen:SetAlpha((sel or nameMode) and 1 or 0.5)
+        bDel:SetAlpha(sel and 1 or 0.5)
+        if delArmed and (not sel or sel.name ~= delArmed) then
+            delArmed = nil
+            bDel:SetLabel(L.SHOP_DELETE)
+            bDel:SetStyle("default")
         end
         FillEntries(sel)
         local live = Shop.CanSearchLive()
@@ -355,22 +468,35 @@ function Auction.BuildShoppingPage(parent)
         FillResults()
     end
 
+    local function ConfirmName()
+        local name = nameBox:GetText()
+        if nameMode == "new" then
+            if name == "" then name = L.SHOP_DEFAULT_LIST .. " " .. (#Shop.Lists() + 1) end
+            local l, why = Shop.NewList(name)
+            if not l and why == "exists" then FW:Print(string.format(L.SHOP_LIST_EXISTS, name)) return end
+            results = {}
+            CloseEditor()
+        elseif nameMode == "rename" then
+            local sel = Shop.Selected()
+            if sel then
+                local ok, why = Shop.RenameList(sel.name, name)
+                if not ok and why == "exists" then FW:Print(string.format(L.SHOP_LIST_EXISTS, name)) return end
+            end
+        end
+        SetNameMode(nil)
+        page.Refresh()
+    end
+
     -- Knoepfe
     bNew:SetScript("OnClick", function()
-        local name = nameBox:GetText()
-        local sel = Shop.Selected()
-        if name == "" or (sel and sel.name == name) then name = L.SHOP_DEFAULT_LIST .. " " .. (#Shop.Lists() + 1) end
-        local l, why = Shop.NewList(name)
-        if not l and why == "exists" then FW:Print(string.format(L.SHOP_LIST_EXISTS, name)) end
-        ClearForm()
+        if nameMode then ConfirmName() else SetNameMode("new") end
     end)
     bRen:SetScript("OnClick", function()
-        local sel = Shop.Selected()
-        if not sel then return end
-        local ok, why = Shop.RenameList(sel.name, nameBox:GetText())
-        if not ok and why == "exists" then FW:Print(string.format(L.SHOP_LIST_EXISTS, nameBox:GetText())) end
+        if nameMode then SetNameMode(nil) page.Refresh() return end
+        if Shop.Selected() then SetNameMode("rename") end
     end)
-    local delArmed
+    nameBox.onEnter = ConfirmName
+    nameBox.edit:SetScript("OnEscapePressed", function() SetNameMode(nil) page.Refresh() end)
     bDel:SetScript("OnClick", function()
         local sel = Shop.Selected()
         if not sel then return end
@@ -384,9 +510,19 @@ function Auction.BuildShoppingPage(parent)
         bDel:SetLabel(L.SHOP_DELETE)
         bDel:SetStyle("default")
         Shop.DeleteList(sel.name)
-        ClearForm()
+        results = {}
+        CloseEditor()
     end)
-    nameBox.onEnter = function() bRen:GetScript("OnClick")(bRen) end
+    listDD.fwOnChange = function(v)
+        if v and Shop.Select(v) then results = {} CloseEditor() page.Refresh() end
+    end
+    bAddEntry:SetScript("OnClick", function()
+        ClearForm()
+        OpenEditor()
+        term.edit:SetFocus()
+        FillEntries(Shop.Selected())
+    end)
+    bCancel:SetScript("OnClick", function() CloseEditor() FillEntries(Shop.Selected()) end)
     bAdd:SetScript("OnClick", function()
         local e = FormEntry()
         if not e then return end
@@ -395,11 +531,15 @@ function Auction.BuildShoppingPage(parent)
             Shop.UpdateItem(sel.name, editIndex, { term = e.term, exact = e.exact, itemID = e.itemID or false,
                 maxPrice = e.maxPrice or false, minLevel = e.minLevel or false, maxLevel = e.maxLevel or false,
                 minQuality = e.minQuality or false })
+            CloseEditor()
         else
             local ok, why = Shop.AddItem(nil, e)
-            if not ok and why == "exists" then FW:Print(string.format(L.SHOP_EXISTS, e.term)) end
+            if not ok and why == "exists" then FW:Print(string.format(L.SHOP_EXISTS, e.term)) return end
+            -- neuer Eintrag: Feld bleibt offen fuer den naechsten
+            ClearForm()
+            term.edit:SetFocus()
         end
-        ClearForm()
+        page.Refresh()
     end)
     term.onEnter = function() bAdd:GetScript("OnClick")(bAdd) end
     bSearch:SetScript("OnClick", function()
@@ -430,5 +570,6 @@ function Auction.BuildShoppingPage(parent)
     FW:On("AUCTION_SHOP_RESULTS", function(_, res) if page:IsVisible() and res then results = res FillResults() end end, page)
     page:SetScript("OnShow", function() page.Refresh() end)
     ClearForm()
+    Layout()
     return page
 end

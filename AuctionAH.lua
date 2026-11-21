@@ -26,6 +26,7 @@ AHT.TABS = {
     { id = "FreewoodDeals", builder = "BuildDealsPage", label = "AUC_PAGE_DEALS" },
 }
 AHT.frames = {}
+AHT.TOP = -60
 
 local function Lib()
     local LS = G.LibStub
@@ -43,7 +44,8 @@ end
 local function MakeHolder(def)
     local root = G.AuctionHouseFrame
     local f = CreateFrame("Frame", "FreewoodAH_" .. def.id, root)
-    f:SetPoint("TOPLEFT", root, "TOPLEFT", 8, -28)
+    -- wie Blizzards eigene Reiter: Inhalt unter dem runden Portraet beginnen (0.14.0, vorher -28 und Portraet verborgen)
+    f:SetPoint("TOPLEFT", root, "TOPLEFT", 8, AHT.TOP)
     f:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -8, 28)
     f:SetFrameLevel((root:GetFrameLevel() or 1) + 5)
     local bg = UI.CreatePanel(f, "bgDeep", "bronze")
@@ -69,14 +71,14 @@ local function MakeHolder(def)
             self.page:Show()
             if self.page.Refresh then pcall(self.page.Refresh) end
         end
-        AHT.SetPortrait(false)
+        -- falls eine alte Fassung es verborgen hatte: Portraet sichtbar lassen
+        AHT.SetPortrait(true)
     end)
-    f:SetScript("OnHide", function() AHT.SetPortrait(true) end)
     return f
 end
 
--- Das runde Portraet oben links im Auktionshaus liegt ueber unseren Seiten (0.13.1): solange ein Freewood-Reiter
--- offen ist, verbergen; danach wieder zeigen. Nur Anzeige, keine Werte im Blizzard-Rahmen (kein Taint).
+-- Das runde Portraet oben links im Auktionshaus: seit 0.14.0 beginnen unsere Seiten darunter (wie bei Blizzard),
+-- das Portraet bleibt sichtbar. Verbergen (0.13.1) liess den Ring stehen. Nur Anzeige, kein Taint.
 function AHT.SetPortrait(show)
     local root = G.AuctionHouseFrame
     if type(root) ~= "table" then return false end
