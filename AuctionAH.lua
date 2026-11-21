@@ -21,7 +21,7 @@ Auction.AHTabs = AHT
 
 AHT.TABS = {
     { id = "FreewoodShopping", builder = "BuildShoppingPage", label = "SHOP_TAB" },
-    { id = "FreewoodMarkets", builder = "BuildMarketPage", label = "AUC_PAGE_MARKET" },
+    { id = "FreewoodMarkets", builder = "BuildMarketPage", label = "AUC_PAGE_MARKET", markets = true },
     { id = "FreewoodForMe", builder = "BuildMePage", label = "AUC_PAGE_ME" },
     { id = "FreewoodDeals", builder = "BuildDealsPage", label = "AUC_PAGE_DEALS" },
 }
@@ -54,7 +54,9 @@ local function MakeHolder(def)
         if not self.page then
             local fn = Auction[def.builder]
             local ok, pg = false, nil
-            if fn then ok, pg = pcall(fn, self) end
+            -- Maerkte: schmalere Kategorien, Seitenleiste rechts ausserhalb des Fensters (0.13.1)
+            local opts = def.markets and { compact = true, sideOutside = G.AuctionHouseFrame } or { compact = true }
+            if fn then ok, pg = pcall(fn, self, opts) end
             if ok and pg then
                 self.page = pg
                 pg:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -10)
@@ -67,8 +69,33 @@ local function MakeHolder(def)
             self.page:Show()
             if self.page.Refresh then pcall(self.page.Refresh) end
         end
+        AHT.SetPortrait(false)
     end)
+    f:SetScript("OnHide", function() AHT.SetPortrait(true) end)
     return f
+end
+
+-- Das runde Portraet oben links im Auktionshaus liegt ueber unseren Seiten (0.13.1): solange ein Freewood-Reiter
+-- offen ist, verbergen; danach wieder zeigen. Nur Anzeige, keine Werte im Blizzard-Rahmen (kein Taint).
+function AHT.SetPortrait(show)
+    local root = G.AuctionHouseFrame
+    if type(root) ~= "table" then return false end
+    local p
+    for _, cand in ipairs({ rawget(root, "PortraitContainer"), rawget(root, "portrait") }) do
+        if type(cand) == "table" then p = cand break end
+    end
+    if not p and type(root.GetPortrait) == "function" then
+        local ok, v = pcall(root.GetPortrait, root)
+        if ok and type(v) == "table" then p = v end
+    end
+    if not (p and type(p.Show) == "function" and type(p.Hide) == "function") then return false end
+    if show then
+        for _, fr in pairs(AHT.frames) do if fr:IsShown() then return true end end
+        p:Show()
+    else
+        p:Hide()
+    end
+    return true
 end
 
 function AHT.Create()

@@ -153,6 +153,18 @@ assert(#created == 4, "nur einmal")
 created[1].frame:Show()
 assert(builtShop == created[1].frame and created[1].frame.page.refreshed, "Seite beim ersten Zeigen gebaut")
 assert(buttons.FreewoodShopping.text:find("(2)", 1, true), "Treffer am Reiter")
+-- 0.13.1: Portraet verbergen, Maerkte mit Seitenleiste aussen
+local portrait = setmetatable({ shown = true }, M)
+rawset(AuctionHouseFrame, "PortraitContainer", portrait)
+local mopts
+Auction.BuildMarketPage = function(parent, o) mopts = o return setmetatable({}, M) end
+created[1].frame:Hide()
+created[2].frame:Show()
+assert(mopts and mopts.compact and mopts.sideOutside == AuctionHouseFrame, "Maerkte: schmal, Seitenleiste aussen")
+assert(portrait.shown == false, "Portraet verborgen")
+created[2].frame:Hide()
+created[2].frame.scripts.OnHide(created[2].frame)
+assert(portrait.shown == true, "Portraet wieder da")
 print("shopping_test: ok")
 
 -- Seite bauen (Attrappen): Liste anlegen, Eintrag hinzufuegen, in Scan-Daten suchen

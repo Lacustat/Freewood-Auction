@@ -17,7 +17,7 @@ local G = _G
 local UI = FW.UI
 local Shop = Auction.Shop
 
-local LIST_W = 170
+local LIST_W = 196
 local ROW_H = 20
 local QUALS = { nil, 0, 1, 2, 3, 4 }
 
@@ -77,12 +77,19 @@ function Auction.BuildShoppingPage(parent)
     lh:SetPoint("TOPLEFT", left, "TOPLEFT", 0, 0)
     local nameBox = Edit(left, LIST_W, 22)
     nameBox:SetPoint("TOPLEFT", left, "TOPLEFT", 0, -20)
-    local bNew = UI.CreateButton(left, L.SHOP_NEW, 54, 20, nil)
+    -- Knoepfe passend zur Beschriftung (vorher zu schmal fuer "Umbenennen", 0.13.1)
+    local bNew = UI.CreateButton(left, L.SHOP_NEW, 44, 20, nil)
     bNew:SetPoint("TOPLEFT", nameBox, "BOTTOMLEFT", 0, -4)
-    local bRen = UI.CreateButton(left, L.SHOP_RENAME, 60, 20, nil)
+    local bRen = UI.CreateButton(left, L.SHOP_RENAME, 88, 20, nil)
     bRen:SetPoint("LEFT", bNew, "RIGHT", 4, 0)
-    local bDel = UI.CreateButton(left, L.SHOP_DELETE, 48, 20, nil)
+    local bDel = UI.CreateButton(left, L.SHOP_DELETE, 56, 20, nil)
     bDel:SetPoint("LEFT", bRen, "RIGHT", 4, 0)
+    for _, b in ipairs({ bNew, bRen, bDel }) do
+        if b.label and b.label.GetStringWidth then
+            local w = math.ceil((b.label:GetStringWidth() or 0) + 14)
+            if w > (tonumber(b:GetWidth()) or 0) then b:SetWidth(w) end
+        end
+    end
     local listScroll = UI.CreateScrollFrame(left)
     listScroll:SetPoint("TOPLEFT", bNew, "BOTTOMLEFT", 0, -8)
     listScroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", 0, 0)

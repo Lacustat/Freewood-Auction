@@ -223,4 +223,7 @@ Auction.MarketJump(2825)
 local none = 0
 for _, r in ipairs(srows) do if r.shown and r.kind == "none" then none = none + 1 end end
 assert(none == 3, "drei leere Abschnitte")
+-- 0.13.1: kompakte Seite fuers Auktionshaus baut ohne Fehler
+local okC, pageC = pcall(Auction.BuildMarketPage, Widget(), { compact = true, sideOutside = Widget() })
+assert(okC and pageC, "kompakte Maerkte-Seite: " .. tostring(pageC))
 print("markets_test OK")

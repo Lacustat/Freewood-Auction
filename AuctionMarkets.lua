@@ -352,9 +352,18 @@ local function Colour(t, r, g, b, a)
     if t.SetColorTexture then t:SetColorTexture(r, g, b, a or 1) else t:SetTexture(r, g, b, a or 1) end
 end
 
-function Auction.BuildMarketPage(parent)
+-- opts (seit 0.13.1, Reiter im Auktionshaus): compact = schmalere Kategorien mit 2 px kleinerer Schrift,
+-- sideOutside = Rahmen, an dessen rechter Seite die Seitenleiste ("Material fuer ...") AUSSERHALB haengt
+function Auction.BuildMarketPage(parent, opts)
+    opts = opts or {}
     local L = FW.L
     local page = CreateFrame("Frame", nil, parent)
+    local CAT_W = opts.compact and 150 or CAT_W
+    local CAT_ROW = opts.compact and 22 or 26
+    local CAT_ICON = opts.compact and 18 or 22
+    local CAT_FONT = opts.compact and 10 or 12
+    local PANEL_W = opts.sideOutside and 0 or PANEL_W
+    local PANEL_GAP = opts.sideOutside and 0 or PANEL_GAP
     local dirty, dirtyAt = true, 0
     local sortKey, sortDesc = "price", true
     local selCls, selSub = Setting("marketClass", nil), Setting("marketSub", nil)
@@ -371,13 +380,13 @@ function Auction.BuildMarketPage(parent)
         local r = catRows[i]
         if r then return r end
         r = CreateFrame("Button", nil, catScroll.child)
-        r:SetHeight(26)
+        r:SetHeight(CAT_ROW)
         r.hl = Solid(r, "BACKGROUND"); r.hl:SetAllPoints(r); Colour(r.hl, 1, 1, 1, 0.10); r.hl:Hide()
         r.sel = Solid(r, "BACKGROUND"); r.sel:SetAllPoints(r); Colour(r.sel, 0.78, 0.6, 0.24, 0.28); r.sel:Hide()
         r.icon = r:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(22, 22)
+        r.icon:SetSize(CAT_ICON, CAT_ICON)
         r.icon:SetPoint("LEFT", r, "LEFT", 2, 0)
-        r.text = UI.CreateLabel(r, "", { size = 12 })
+        r.text = UI.CreateLabel(r, "", { size = CAT_FONT })
         r.text:SetWordWrap(false)
         r:SetScript("OnEnter", function(self) self.hl:Show() end)
         r:SetScript("OnLeave", function(self) self.hl:Hide() end)
@@ -401,14 +410,14 @@ function Auction.BuildMarketPage(parent)
             r:SetPoint("TOPLEFT", catScroll.child, "TOPLEFT", 0, -y)
             r:SetPoint("TOPRIGHT", catScroll.child, "TOPRIGHT", 0, -y)
             r.cls, r.sub = c.cls, nil
-            r.icon:ClearAllPoints(); r.icon:SetSize(22, 22); r.icon:SetPoint("LEFT", r, "LEFT", 2, 0)
+            r.icon:ClearAllPoints(); r.icon:SetSize(CAT_ICON, CAT_ICON); r.icon:SetPoint("LEFT", r, "LEFT", 2, 0)
             r.icon:Show(); r.icon:SetTexture(c.icon)
             r.text:ClearAllPoints()
             r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0); r.text:SetPoint("RIGHT", r, "RIGHT", -4, 0)
             r.text:SetText(string.format("%s |cff9a978c(%d)|r", c.name, c.count))
             if selCls == c.cls and selSub == nil then r.sel:Show() else r.sel:Hide() end
             r:Show()
-            y = y + 26
+            y = y + CAT_ROW
             if selCls == c.cls then
                 for _, s in ipairs(c.subs) do
                     n = n + 1
@@ -418,7 +427,7 @@ function Auction.BuildMarketPage(parent)
                     sr:SetPoint("TOPRIGHT", catScroll.child, "TOPRIGHT", 0, -y)
                     sr.cls, sr.sub = c.cls, s.sub
                     sr.icon:ClearAllPoints()
-                    sr.icon:SetSize(18, 18)
+                    sr.icon:SetSize(CAT_ICON - 4, CAT_ICON - 4)
                     sr.icon:SetPoint("LEFT", sr, "LEFT", 16, 0)
                     sr.icon:SetTexture(s.icon)
                     sr.icon:Show()
@@ -427,7 +436,7 @@ function Auction.BuildMarketPage(parent)
                     sr.text:SetText(string.format("%s |cff9a978c(%d)|r", s.name, s.count))
                     if selSub == s.sub then sr.sel:Show() else sr.sel:Hide() end
                     sr:Show()
-                    y = y + 26
+                    y = y + CAT_ROW
                 end
             end
         end
@@ -477,7 +486,12 @@ function Auction.BuildMarketPage(parent)
         scroll:ClearAllPoints()
         scroll:SetPoint("TOPLEFT", page, "TOPLEFT", X0, -(76 + favH))
         scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -R, CHART_H + 8)
-        if side then
+        if side and opts.sideOutside then
+            -- ausserhalb, rechts neben dem Fenster (Auktionshaus): oben buendig, feste Groesse
+            side:ClearAllPoints()
+            side:SetPoint("TOPLEFT", opts.sideOutside, "TOPRIGHT", 4, -28)
+            side:SetSize(opts.sideWidth or 300, opts.sideHeight or 280)
+        elseif side then
             side:ClearAllPoints()
             side:SetPoint("TOPLEFT", page, "TOPRIGHT", -PANEL_W, -(52 + favH))
             side:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, CHART_H + 8)
@@ -487,6 +501,7 @@ function Auction.BuildMarketPage(parent)
 
     ---------------- Seitenleiste: Material fuer, Quest-Item fuer, Beim Haendler (Daten aus dem Codex)
     side = UI.CreatePanel(page, "card", "bronze")
+    PlaceList(0)
     local sideScroll = UI.CreateScrollFrame(side)
     sideScroll:SetPoint("TOPLEFT", side, "TOPLEFT", 6, -6)
     sideScroll:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", -2, 24)
