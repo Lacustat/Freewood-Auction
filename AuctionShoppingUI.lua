@@ -40,6 +40,21 @@ local function Edit(parent, width, height)
     return box
 end
 
+-- Kleines "i": Erklaerung im Tooltip statt als Text daneben (0.14.2). Nimmt UI.CreateInfoIcon aus dem Core,
+-- sobald es den gibt.
+local function InfoIcon(parent, title, lines)
+    if UI.CreateInfoIcon then return UI.CreateInfoIcon(parent, title, lines) end
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(16, 16)
+    local t = b:CreateTexture(nil, "ARTWORK")
+    t:SetAllPoints(b)
+    t:SetTexture("Interface\\common\\help-i")
+    t:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+    b.icon = t
+    if UI.AttachTooltip then UI.AttachTooltip(b, title, lines) end
+    return b
+end
+
 local function QualText(q)
     if q == nil then return FW.L.SHOP_Q_ANY end
     local hex = UI.RarityHex and UI.RarityHex(q) or "ffffff"
@@ -169,8 +184,8 @@ function Auction.BuildShoppingPage(parent)
     RowLabel(L.SHOP_MAX, 3)
     local maxBox = Edit(editor, 110, 22)
     maxBox:SetPoint("TOPLEFT", editor, "TOPLEFT", FIELD_X, RowY(3))
-    local maxHint = UI.CreateLabel(editor, L.SHOP_MAX_HINT, { size = 11, color = "textDim" })
-    maxHint:SetPoint("LEFT", maxBox, "RIGHT", 6, 0)
+    local maxInfo = InfoIcon(editor, L.SHOP_MAX, L.SHOP_MAX_HINT)
+    maxInfo:SetPoint("LEFT", maxBox, "RIGHT", 6, 0)
 
     RowLabel(L.SHOP_LEVEL, 4)
     local lvlMin = Edit(editor, 40, 22)
