@@ -66,10 +66,137 @@ local function DB()
     return db
 end
 
+-- Leerer Text zaehlt nicht als Name (0.12.2): Forever lieferte zeitweise "" statt des Realmnamens, die Scans landeten
+-- dann unter "-Horde" und die alten Daten schienen weg.
+local function NonEmpty(v)
+    if type(v) == "string" and v ~= "" and not (FW.Util and FW.Util.IsSecret and FW.Util.IsSecret(v)) then return v end
+    return nil
+end
+
+function Auction.RealmName()
+    local okN, n = pcall(function() return GetNormalizedRealmName and GetNormalizedRealmName() end)
+    local name = okN and NonEmpty(n) or nil
+    if not name then
+        local okR, r = pcall(function() return GetRealmName and GetRealmName() end)
+        r = okR and NonEmpty(r) or nil
+        if r then name = NonEmpty((string.gsub(r, "[%s%-]", ""))) end   -- wie GetNormalizedRealmName: ohne Leerzeichen/Bindestrich
+    end
+    local db = DB()
+    if name then
+        db.lastRealm = name
+    else
+        name = NonEmpty(db.lastRealm)          -- zuletzt bekannter Realm
+    end
+    return name
+end
+
 function Auction.RealmKey()
-    local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName()) or "?"
     local faction = UnitFactionGroup and select(1, UnitFactionGroup("player")) or "?"
-    return tostring(realm) .. "-" .. tostring(faction or "?")
+    faction = tostring(faction or "?")
+    local realm = Auction.RealmName()
+    if not realm then
+        -- kein Name vom Spiel und keiner gemerkt: der zuletzt gescannte Realm dieser Fraktion mit Daten
+        local best, bestLast
+        for k, r in pairs(DB().realms) do
+            local name = k:match("^(.+)%-" .. faction .. "$")
+            if name and name ~= "?" and r.items and next(r.items) and (r.last or 0) > (bestLast or -1) then
+                best, bestLast = name, r.last or 0
+            end
+        end
+        realm = best
+        if realm then DB().lastRealm = realm end
+    end
+    return tostring(realm or "?") .. "-" .. faction
+end
+
+-- Daten eines Bereichs in einen anderen uebernehmen (Tage vereinigen; gleicher Tag: der Quellbereich gewinnt, er ist neuer)
+function Auction.MergeRealm(from, to)
+    if not (from and to) then return 0 end
+    to.items, to.names, to.qual = to.items or {}, to.names or {}, to.qual or {}
+    local n = 0
+    for id, src in pairs(from.items or {}) do
+        local dst = to.items[id]
+        if not dst then
+            to.items[id] = src
+        else
+            local days, order = {}, {}
+            for i = 1, #dst, 4 do
+                if not days[dst[i]] then order[#order + 1] = dst[i] end
+                days[dst[i]] = { dst[i + 1], dst[i + 2], dst[i + 3] }
+            end
+            for i = 1, #src, 4 do
+                if not days[src[i]] then order[#order + 1] = src[i] end
+                days[src[i]] = { src[i + 1], src[i + 2], src[i + 3] }
+            end
+            table.sort(order)
+            local rec = {}
+            for _, d in ipairs(order) do
+                local v = days[d]
+                rec[#rec + 1], rec[#rec + 2], rec[#rec + 3], rec[#rec + 4] = d, v[1], v[2], v[3]
+            end
+            -- zusammengefasste Wochen (5er-Gruppen): je Woche den Eintrag mit mehr Tagen
+            if dst.wk or src.wk then
+                local wk, worder = {}, {}
+                for _, list in ipairs({ dst.wk or {}, src.wk or {} }) do
+                    for i = 1, #list, 5 do
+                        local w = list[i]
+                        if not wk[w] then worder[#worder + 1] = w end
+                        if not wk[w] or (list[i + 4] or 0) >= (wk[w][4] or 0) then
+                            wk[w] = { list[i + 1], list[i + 2], list[i + 3], list[i + 4] }
+                        end
+                    end
+                end
+                table.sort(worder)
+                rec.wk = {}
+                for _, w in ipairs(worder) do
+                    local v = wk[w]
+                    local t = rec.wk
+                    t[#t + 1], t[#t + 2], t[#t + 3], t[#t + 4], t[#t + 5] = w, v[1], v[2], v[3], v[4]
+                end
+            end
+            to.items[id] = rec
+        end
+        n = n + 1
+    end
+    for id, v in pairs(from.names or {}) do to.names[id] = v end
+    for id, v in pairs(from.qual or {}) do to.qual[id] = v end
+    if (from.last or 0) >= (to.last or 0) then
+        to.last, to.count = from.last, from.count
+        to.scanID, to.seen = from.scanID, from.seen
+    end
+    return n
+end
+
+-- Beim Anmelden: Bereiche ohne Realmnamen ("-Horde", "?-Horde") in den eigenen Realm uebernehmen (0.12.2).
+-- Nur wenn der eigene Realm bekannt ist; hat ein anderer Realm derselben Fraktion Daten und der eigene nicht, wird nichts
+-- verschoben (dann gehoeren die Daten vermutlich dorthin; ein Charakter dieses Realms holt sie beim Anmelden).
+function Auction.FixRealmKeys()
+    local db = DB()
+    local key = Auction.RealmKey()
+    if key:match("^%??%-") then return 0 end   -- eigener Realm unbekannt
+    local faction = key:match("%-([^%-]*)$") or "?"
+    local cur = db.realms[key]
+    local curHas = cur and cur.items and next(cur.items) ~= nil
+    if not curHas then
+        for k, r in pairs(db.realms) do
+            if k ~= key and not k:match("^%??%-") and k:match("%-" .. faction .. "$") and r.items and next(r.items) then
+                return 0
+            end
+        end
+    end
+    local moved = 0
+    for k, r in pairs(db.realms) do
+        if k ~= key and (k == "-" .. faction or k == "?-" .. faction) then
+            db.realms[key] = db.realms[key] or { items = {}, names = {}, qual = {}, last = 0, count = 0 }
+            moved = moved + Auction.MergeRealm(r, db.realms[key])
+            db.realms[k] = nil
+        end
+    end
+    if moved > 0 then
+        if Auction.Log then Auction.Log(string.format("Realm-Daten zusammengefuehrt: %d Items nach %s", moved, key)) end
+        FW:Print(string.format(L.REALM_MERGED, moved, key))
+    end
+    return moved
 end
 
 function Auction.Realm()
@@ -660,6 +787,7 @@ function Auction:OnEnable()
     FW:RegisterEvent("AUCTION_HOUSE_CLOSED", self.OnClosed, self)
     FW:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", self.OnReplicate, self)
     FW:RegisterEvent("PLAYER_LOGIN", function()
+        pcall(Auction.FixRealmKeys)
         Auction.Connect()
         Auction.HookTooltips()
         if C_Timer and C_Timer.After then C_Timer.After(5, function() Auction.Purge() end) else Auction.Purge() end
