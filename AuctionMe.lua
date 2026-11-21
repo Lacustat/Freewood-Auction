@@ -513,10 +513,18 @@ function Auction.BuildMePage(parent)
         r.tint = r:CreateTexture(nil, "BACKGROUND")
         r.tint:SetAllPoints(r)
         r.tint:Hide()
-        r.buy = UI.CreateButton(r, L.DEAL_SHOW, 60, 18, function()
+        r.buy = UI.CreateButton(r, L.DEAL_SHOW, 60, 18, function(_, btn)
+            if btn == "RightButton" then return end   -- Rechtsklick: Einkaufsliste (unten)
             local d = r.data
             if d and Auction.ShowInAH then Auction.ShowInAH(d.id) end
         end)
+        -- Rechtsklick: auf die Einkaufsliste (0.13.0)
+        if r.buy.RegisterForClicks then r.buy:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        r.buy:HookScript("OnClick", function(_, btn)
+            local id = r.data and r.data.id
+            if btn == "RightButton" and id and Auction.Shop then Auction.Shop.AddItemID(id) end
+        end)
+        if UI.AttachTooltip then UI.AttachTooltip(r.buy, function() return FW.L.DEAL_SHOW end, function() return FW.L.SHOW_TIP end) end
         r.buy:SetPoint("RIGHT", r, "RIGHT", -2, 0)
         r.value = UI.CreateLabel(r, "", { size = 11, justify = "RIGHT" }); r.value:SetPoint("RIGHT", r.buy, "LEFT", -6, 0); r.value:SetWidth(96)
         r.price = UI.CreateLabel(r, "", { size = 11, justify = "RIGHT" }); r.price:SetPoint("RIGHT", r.value, "LEFT", -2, 0); r.price:SetWidth(96)

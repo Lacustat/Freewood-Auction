@@ -1050,10 +1050,18 @@ function Auction.BuildMarketPage(parent)
         r = CreateFrame("Frame", nil, scroll.child)
         r:SetHeight(ROW_H)
         r.selTex = Solid(r, "BACKGROUND"); r.selTex:SetAllPoints(r); Colour(r.selTex, 0.78, 0.6, 0.24, 0.22); r.selTex:Hide()
-        r.buy = UI.CreateButton(r, L.DEAL_SHOW, 60, 18, function()
+        r.buy = UI.CreateButton(r, L.DEAL_SHOW, 60, 18, function(_, btn)
+            if btn == "RightButton" then return end   -- Rechtsklick: Einkaufsliste (unten)
             local d = r.data
             if d and Auction.ShowInAH then Auction.ShowInAH(d.id) end
         end)
+        -- Rechtsklick: auf die Einkaufsliste (0.13.0)
+        if r.buy.RegisterForClicks then r.buy:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        r.buy:HookScript("OnClick", function(_, btn)
+            local id = r.data and r.data.id
+            if btn == "RightButton" and id and Auction.Shop then Auction.Shop.AddItemID(id) end
+        end)
+        if UI.AttachTooltip then UI.AttachTooltip(r.buy, function() return FW.L.DEAL_SHOW end, function() return FW.L.SHOW_TIP end) end
         r.buy:SetPoint("RIGHT", r, "RIGHT", -2, 0)
         r.sparkFrame = CreateFrame("Frame", nil, r)
         r.sparkFrame:SetSize(SPARK_N * 7 + 4, 18)

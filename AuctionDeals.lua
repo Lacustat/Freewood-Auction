@@ -177,9 +177,17 @@ function Auction.BuildDealsPage(parent)
         r = CreateFrame("Frame", nil, scroll.child)
         r:SetHeight(ROW_H)
         r:EnableMouse(true)
-        r.buy = UI.CreateButton(r, L.DEAL_SHOW, 60, 18, function()
+        r.buy = UI.CreateButton(r, L.DEAL_SHOW, 60, 18, function(_, btn)
+            if btn == "RightButton" then return end   -- Rechtsklick: Einkaufsliste (unten)
             if r.deal and Auction.ShowInAH then Auction.ShowInAH(r.deal.id) end
         end)
+        -- Rechtsklick: auf die Einkaufsliste (0.13.0)
+        if r.buy.RegisterForClicks then r.buy:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        r.buy:HookScript("OnClick", function(_, btn)
+            local id = r.deal and r.deal.id
+            if btn == "RightButton" and id and Auction.Shop then Auction.Shop.AddItemID(id) end
+        end)
+        if UI.AttachTooltip then UI.AttachTooltip(r.buy, function() return FW.L.DEAL_SHOW end, function() return FW.L.SHOW_TIP end) end
         r.buy:SetPoint("RIGHT", r, "RIGHT", -2, 0)
         r.qty = UI.CreateLabel(r, "", { size = 11, justify = "RIGHT" })
         r.qty:SetPoint("RIGHT", r.buy, "LEFT", -4, 0)
