@@ -115,4 +115,13 @@ local deals = Auction.DealList("vendor", 1)
 assert(#deals == 1 and deals[1].id == 30, "nur im letzten Scan: " .. #deals)
 realm.scanID, realm.seen = nil, nil
 assert(#Auction.DealList("vendor", 1) == 2, "alte Daten ohne Scan-Marke: wie bisher")
+-- 0.12.1: nummerierte Platzhalter in ITEM_MIN_SKILL brachen die Suche ab
+_G.ITEM_MIN_SKILL = "Benötigt %1$s (%2$d)"
+tipLines = { "Muster: Wildlederweste", "Benötigt Lederverarbeitung (120)" }
+realm.items = { [7361] = { 1, 500, 500, 1 } }
+assert(loadfile("AuctionMe.lua"))("Freewood-Auction", NS)
+Auction.MeSettings().ahead = 25
+local ok2, l2 = pcall(Auction.MeSearchRecipes)
+assert(ok2, "kein Lua-Fehler: " .. tostring(l2))
+assert(#l2 == 1 and l2[1].skill == 120, "Skill trotz nummerierter Vorlage gelesen")
 print("show_test: ok")

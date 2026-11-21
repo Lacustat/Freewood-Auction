@@ -317,6 +317,9 @@ end
 local function SkillPattern()
     local p = Str(G.ITEM_MIN_SKILL)
     if p then
+        -- nummerierte Platzhalter ("%1$s (%2$d)") zuerst zu "%s (%d)": sonst entsteht ein ungueltiges Muster und die
+        -- Rezeptsuche brach mit einem Lua-Fehler ab (0.12.1)
+        p = string.gsub(p, "%%%d+%$([sd])", "%%%1")
         p = string.gsub(p, "([%(%)%.%[%]%*%+%-%?%^%$])", "%%%1")
         p = string.gsub(p, "%%s", "(.+)")
         p = string.gsub(p, "%%d", "(%%d+)")
@@ -341,7 +344,10 @@ function Auction.RecipeInfo(id)
         if t == known or string.find(t, "Bereits bekannt", 1, true) then isKnown = true end
         if not skill then
             local a, b
-            if pat then a, b = string.match(t, pat) end
+            if pat then
+                local okM, x, y = pcall(string.match, t, pat)
+                if okM then a, b = x, y end
+            end
             if not a then a, b = string.match(t, "^Benötigt (.+) %((%d+)%)") end
             if not a then a, b = string.match(t, "^Requires (.+) %((%d+)%)") end
             if a and tonumber(b) then prof, skill = a, tonumber(b) end
@@ -632,8 +638,18 @@ function Auction.BuildMePage(parent)
     function page.Search(manual)
         if manual then retries = 0 else retries = retries + 1 end
         searched = true
-        if mode == "gear" then results, extra = Auction.MeSearchGear()
-        else results, extra, profs = Auction.MeSearchRecipes() end
+        -- Fehler zeigen statt still abzubrechen (vorher blieb dann der Hinweis "druecke Jetzt suchen" stehen; 0.12.1)
+        local ok, err = pcall(function()
+            if mode == "gear" then results, extra = Auction.MeSearchGear()
+            else results, extra, profs = Auction.MeSearchRecipes() end
+        end)
+        if not ok then
+            results, extra = {}, {}
+            Log("Fuer mich: Suche fehlgeschlagen: " .. tostring(err))
+            page.Update()
+            info:SetText("|cffff6060" .. string.format(L.ME_SEARCH_ERROR, tostring(err)) .. "|r")
+            return
+        end
         page.Update()
     end
 
@@ -709,7 +725,7 @@ function Auction.BuildMePage(parent)
         cb.sub = sub
         aBoxes[#aBoxes + 1] = cb
     end
-    local bDone = UI.CreateButton(panel, L.ME_DONE, 120, 26, function() panel:Hide() end, "primary")
+    local bDone = UI.CreateButton(panel, L.ME_DONE, 120, 26, function() panel:Hide() page.Search(true) end, "primary")   -- Fertig sucht gleich (0.12.1)
     bDone:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -14, 12)
 
     function panel.Refresh()
