@@ -4,6 +4,7 @@
 ## Notes-deDE: Scannt das Auktionshaus und merkt sich Preise (Mindestpreis, Durchschnitt) mit kurzem Verlauf. Versorgt die Codex-Datenbank mit Auktionswerten.
 ## Author: Lacustat
 ## Version: 0.15.0
+## X-Curse-Project-ID: 1870805
 ## Dependencies: Freewood-Core
 ## OptionalDeps: Freewood-Codex
 ## SavedVariables: FreewoodAuctionDB
