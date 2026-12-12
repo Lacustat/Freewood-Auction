@@ -1,0 +1,4 @@
+package-as: Freewood-Auction
+
+ignore:
+  - tests
